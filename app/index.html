@@ -77,7 +77,7 @@ button,select,textarea,input{font:inherit;color:inherit}
 <div class="app">
   <header class="top">
     <h1><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="6" y="6" width="88" height="88" rx="22" fill="#151a22"></rect><path d="M26 34 C40 34 42 50 54 51" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"></path><path d="M26 68 C40 68 42 52 54 51" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"></path><circle cx="26" cy="34" r="5.5" fill="#fff"></circle><circle cx="26" cy="68" r="5.5" fill="#fff"></circle><circle cx="61" cy="51" r="8" fill="#e0393e"></circle><g stroke="#e0393e" stroke-width="4" stroke-linecap="round"><path d="M75 51h6"></path><path d="M72 40l4-5"></path><path d="M72 62l4 5"></path></g></svg><span class="brand"><span>Snap<b>DAG</b></span><small>把对话变成可追问的思维导图</small></span></h1>
-    <span class="popwrap"><button class="btn mapbtn" id="bMap" type="button" aria-haspopup="dialog" aria-expanded="false" title="切换、新建或管理导图"><span id="mapName">导图</span>▾</button><div class="pop wide" id="mapPop" role="dialog" aria-label="导图列表" hidden><div class="pl">我的导图</div><div class="maplist" id="mapList"></div><div class="poprow"><button class="btn" type="button" id="mNew">＋ 新建导图</button><button class="btn" type="button" id="mRen">重命名</button><button class="btn" type="button" id="mDel">删除当前导图</button></div></div></span>
+    <span class="popwrap"><button class="btn mapbtn" id="bMap" type="button" aria-haspopup="dialog" aria-expanded="false" title="切换、新建或管理导图"><span id="mapName">导图</span>▾</button><div class="pop wide" id="mapPop" role="dialog" aria-label="导图列表" hidden><div class="pl">我的导图</div><div class="maplist" id="mapList"></div><div class="poprow"><button class="btn" type="button" id="mNew">＋ 新建导图</button><button class="btn" type="button" id="mRen">重命名</button><button class="btn" type="button" id="mJson" title="导出这张导图的 JSON 文件，本地版可以把它放回 snapdag/maps/">导出 JSON</button><button class="btn" type="button" id="mDel">删除当前导图</button></div></div></span>
     <button class="btn" id="bZin" type="button" aria-label="放大">＋</button>
     <button class="btn" id="bZout" type="button" aria-label="缩小">－</button>
     <button class="btn" id="bCopy" type="button">下载 Markdown</button>
@@ -200,11 +200,34 @@ let dbn = {}, live = {}, N = [], BY = {}, KIDS = {};
 let ui = {sel: null, collapsed: []}, refs = [], refMode = false, editing = false, needFit = true, hits = null, hitIdx = -1;
 let view = {x: 40, y: 40, k: 1}, unsubNodes = null, nodeTimer = null;
 const want = (() => { const h = decodeURIComponent((location.hash || '').slice(1)); const [m, n] = h.split('/'); return {m: m || null, n: n || null}; })();
+const LOCAL_HINT = '本地版：提问请点“复制到对话”，交给你的 Agent 回答并写回';
 
 /* ---------- store: db when available, otherwise this browser ---------- */
 const Q = {};
 const queue = (key, fn) => (Q[key] = (Q[key] || Promise.resolve()).catch(() => {}).then(fn));
 let LDB = LS.get('snapdag-local-db', {maps: {}, nodes: {}});
+const SEEDED = (() => {
+  // Maps embedded by the skill's build_viewer.py (local mode). File nodes win over older browser copies;
+  // nodes added only in this browser are kept; nodes the file removed since the last build are dropped.
+  const el = document.getElementById('seed'); if (!el) return [];
+  let list = []; try { list = JSON.parse(el.textContent || '[]'); } catch (e) { return []; }
+  const ids = [];
+  for (const m of (Array.isArray(list) ? list : [])) {
+    if (!m || !m.id || !Array.isArray(m.nodes)) continue;
+    const old = LDB.maps[m.id], stamp = m.updatedAt || 0;
+    if (!old || !(old.seedAt >= stamp)) {
+      const prevSeed = new Set((old && old.seedIds) || []), now = new Set(m.nodes.map(n => n.id));
+      const nodes = LDB.nodes[m.id] || {};
+      for (const id of Object.keys(nodes)) if (prevSeed.has(id) && !now.has(id)) delete nodes[id];
+      for (const n of m.nodes) { const {id, ...d} = n; nodes[id] = {p: null, k: 'q', t: '', a: '', c: 0, ...d}; }
+      LDB.nodes[m.id] = nodes;
+      LDB.maps[m.id] = {...(old || {}), title: m.title || '未命名导图', createdAt: m.createdAt || stamp, updatedAt: Math.max(stamp, (old && old.updatedAt) || 0), origin: 'file', seedAt: stamp, seedIds: [...now]};
+    }
+    ids.push(m.id);
+  }
+  LS.set('snapdag-local-db', LDB); return ids;
+})();
+if (!want.m && SEEDED.length) want.m = SEEDED[0];
 const saveL = () => { LS.set('snapdag-local-db', LDB); if (!DB) { maps = {...LDB.maps}; renderMapList(); if (cur && cur !== draft) { dbn = {...(LDB.nodes[cur] || {})}; merge(); } } };
 const store = {
   putNode: (m, id, d) => DB ? queue(m + '/' + id, () => DB.doc(`maps/${m}/nodes/${id}`).set(d)) : ((LDB.nodes[m] ||= {})[id] = d, saveL(), Promise.resolve()),
@@ -387,7 +410,7 @@ function renderSide() {
   }
   const label = n.k === 'o' ? '方案' : n.p ? '追问' : '主题';
   $('detail').innerHTML = `<div class="k" style="color:var(--red);font-size:12px">${label}</div><h2></h2><div class="md">${n.busy && !n.a ? '<p class="empty">正在思考…</p>' : md(n.a)}</div>
-    <div class="acts">${n.busy ? '<button class="btn" type="button" id="aStop">停止生成</button>' : `<button class="btn" type="button" id="aEdit">编辑</button><button class="btn" type="button" id="aDel">${n.p ? '删除此分支' : '删除整个主题'}</button>${n.k === 'q' ? '<button class="btn" type="button" id="aRe">重新回答</button>' : ''}<button class="btn" type="button" id="aRoot">在此导图新建主题</button>`}</div>`;
+    <div class="acts">${n.busy ? '<button class="btn" type="button" id="aStop">停止生成</button>' : `<button class="btn" type="button" id="aEdit">编辑</button><button class="btn" type="button" id="aDel">${n.p ? '删除此分支' : '删除整个主题'}</button>${n.k === 'q' && SAMPLE ? '<button class="btn" type="button" id="aRe">重新回答</button>' : ''}<button class="btn" type="button" id="aRoot">在此导图新建主题</button>`}</div>`;
   $('detail').querySelector('h2').textContent = title(n);
   if (n.k === 'q' && (n.p || n.s)) { const long = n.t.length > 120 || n.t.split('\n').length > 3; const qb = document.createElement(long ? 'details' : 'div'); qb.className = 'qbox'; if (long) { const sm = document.createElement('summary'); sm.textContent = '你的问题（点击展开全文）'; qb.appendChild(sm); qb.appendChild(document.createTextNode(n.t)); } else qb.textContent = '你的问题：' + n.t; $('detail').querySelector('h2').after(qb); }
   if (n.r && n.r.length) { const rr = document.createElement('div'); rr.className = 'qbox'; rr.style.borderLeftStyle = 'dashed'; rr.textContent = '本回答参考的附加知识：' + n.r.map(id => byId(id) ? title(byId(id)) : '（已删除）').join('、'); ($('detail').querySelector('.qbox') || $('detail').querySelector('h2')).after(rr); }
@@ -421,7 +444,7 @@ function refTxt(path, rs) {
 }
 function updateHint() {
   const path = pathTo(ui.sel), c = buildCtx(path), r = refTxt(path, refs).length, k = ((c.total + r) / 1000).toFixed(1);
-  $('askHint').textContent = (path.length ? `上下文约 ${k}k 字` + (c.comp ? `，较远 ${c.comp} 步已压缩` : '') : '新主题，没有上下文') + ' · Enter 发送';
+  $('askHint').textContent = (path.length ? `上下文约 ${k}k 字` + (c.comp ? `，较远 ${c.comp} 步已压缩` : '') : '新主题，没有上下文') + ($('askHint').dataset.local ? ' · 点“复制到对话”交给 Agent' : ' · Enter 发送');
 }
 function buildPrompt(path, question, rs) {
   const c = buildCtx(path);
@@ -457,7 +480,7 @@ function splitAnswer(text) {
 const MAXP = 3;
 async function ask(question, parentId, reuse) {
   question = String(question || '').trim(); if (!question) return;
-  if (!SAMPLE) { showDlg('当前视图不能向 Claude 提问。请在 claude.ai 里打开 SnapDAG；也可以点“复制到对话”，把这条分支带到 Claude 对话里问。'); return; }
+  if (!SAMPLE) { showDlg('这个页面不能直接提问。点“复制到对话”，把这条分支和问题粘贴给你的 Agent，它回答后会写回导图。'); return; }
   if (Object.values(live).filter(x => x.busy).length >= MAXP) { setStatus(`同时最多 ${MAXP} 个回答，等一个完成再问`); return; }
   const mapId = cur;
   if (mapId === draft) await materializeDraft(question);
@@ -623,7 +646,7 @@ $('findIn').addEventListener('keydown', e => {
 $('refs').addEventListener('click', e => { const b = e.target.closest('[data-unref]'); if (b) { refs = refs.filter(x => x !== b.dataset.unref); render(); } });
 $('bRef').addEventListener('click', () => { refMode = !refMode; $('bRef').classList.toggle('on', refMode); $('bRef').setAttribute('aria-pressed', String(refMode)); $('bRef').textContent = refMode ? '完成多选' : '触屏多选'; setStatus(refMode ? '触屏多选：点击节点加入或移除附加知识，选完点“完成多选”' : '已完成多选'); });
 $('askForm').addEventListener('submit', e => { e.preventDefault(); const v = $('q').value; if (!v.trim()) return; $('q').value = ''; ask(v, ui.sel); });
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('askForm').requestSubmit(); } });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if ($('bAsk').hidden) $('bChat').click(); else $('askForm').requestSubmit(); } });
 $('detail').addEventListener('click', e => {
   const n = byId(ui.sel); if (!n) return; const id = e.target.id;
   if (id === 'aDel') delNode(n.id);
@@ -689,7 +712,18 @@ document.addEventListener('keydown', e => {
   if (to) { e.preventDefault(); select(to); focusNode(to); }
 });
 
-/* ---------- download markdown ---------- */
+/* ---------- downloads ---------- */
+async function saveFile(fname, data, mime) {
+  if (DL) { try { await DL.save({filename: fname, data}); setStatus('已下载 ' + fname); } catch (e) { setStatus(e && e.code === 'declined' ? '已取消下载' : e && e.code === 'rate_limited' ? '请稍后再试' : '下载失败：' + (e && e.message || '未知错误')); } return; }
+  try { const url = URL.createObjectURL(new Blob([data], {type: mime})); const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); setStatus('已下载 ' + fname); }
+  catch (e) { setStatus(await copyText(data) ? '不能下载，已复制到剪贴板' : '不能下载'); }
+}
+function mapJSON() {
+  const m = maps[cur] || {}, nodes = N.filter(n => !n.busy).map(n => ({id: n.id, ...clean(n)}));
+  return JSON.stringify({id: cur, title: mapTitle(), createdAt: m.createdAt || Date.now(), updatedAt: m.updatedAt || Date.now(), nodes}, null, 2);
+}
+$('mJson').addEventListener('click', () => { showMaps(false); if (cur === draft || !N.length) { setStatus('这张导图还没有内容'); return; } saveFile(cur + '.json', mapJSON(), 'application/json'); });
+
 $('bCopy').addEventListener('click', async () => {
   if (!N.length) { setStatus('这张导图还没有内容'); return; }
   const d0 = new Date(), ds = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
@@ -703,8 +737,7 @@ $('bCopy').addEventListener('click', async () => {
   };
   roots().forEach(r => w(r, 0));
   const fname = 'SnapDAG-' + mapTitle().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) + '-' + ds + '.md';
-  if (!DL) { setStatus(await copyText(out) ? '当前视图不能下载，已复制到剪贴板' : '当前视图不能下载'); return; }
-  try { await DL.save({filename: fname, data: out}); setStatus('已下载 ' + fname); } catch (e) { setStatus(e && e.code === 'declined' ? '已取消下载' : e && e.code === 'rate_limited' ? '请稍后再试' : '下载失败：' + (e && e.message || '未知错误')); }
+  saveFile(fname, out, 'text/markdown');
 });
 
 /* ---------- divider, look, hint ---------- */
@@ -742,16 +775,17 @@ $('bCopy').addEventListener('click', async () => {
 if (LS.get('snapdag-hint-off', null)) $('hx').remove(); else $('hx').querySelector('button').addEventListener('click', () => { $('hx').remove(); LS.set('snapdag-hint-off', 1); });
 let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(applyView, 100); });
 
+function localUI() { $('bAsk').hidden = true; $('tier').hidden = true; if ($('hx')) $('hx').remove(); $('bChat').classList.add('primary'); $('askHint').dataset.local = '1'; updateHint(); renderSide(); }
 /* ---------- start ---------- */
 render();
 setStatus('正在连接…');
 (async () => {
-  if (!window.claude || !window.claude.use) { connOk(); setStatus('本地模式：内容只保存在本浏览器，不能提问'); $('bAsk').disabled = true; watchMaps(); return; }
+  if (!window.claude || !window.claude.use) { connOk(); localUI(); setStatus(SEEDED.length ? '本地版：已载入 ' + SEEDED.length + ' 张导图' : '本地版：内容保存在本浏览器'); watchMaps(); return; }
   const [db, s, dl] = await Promise.all(['db', 'sample', 'downloads'].map(k => window.claude.use(k).catch(() => null)));
   DB = db; SAMPLE = s; DL = dl;
-  if (!SAMPLE) { $('bAsk').disabled = true; }
+  if (!SAMPLE) localUI();
   connOk();
-  setStatus(DB ? (SAMPLE ? '已连接' : '只读：这个视图不能向 Claude 提问') : '本地模式：内容只保存在本浏览器');
+  setStatus(DB ? (SAMPLE ? '已连接' : '只读：这个视图不能直接提问') : '本地版：内容保存在本浏览器');
   watchMaps();
 })();
 }

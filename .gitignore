@@ -1,0 +1,4 @@
+# local SnapDAG maps created when testing the skill in this folder
+/snapdag/
+__pycache__/
+.DS_Store
