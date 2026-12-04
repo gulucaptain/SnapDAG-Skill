@@ -4,14 +4,15 @@
 
 ### Turn conversations into mind maps you can keep asking
 
-Follow up on any node with only that branch as context　|　Works with any agent that loads skills
+Follow up on any node with only that branch as context　|　For Claude and Codex
 
 <p>
   <a href="https://youtu.be/fzAnT_PCsu0"><img src="https://img.shields.io/badge/Demo-YouTube-e0393e?style=flat-square&labelColor=2D3348&logo=youtube&logoColor=white" alt="Demo on YouTube"></a>
   <a href="https://github.com/gulucaptain/SnapDAG-Skill/blob/main/README.zh-CN.md"><img src="https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-2563eb?style=flat-square&labelColor=2D3348&logo=readme&logoColor=white" alt="中文 README"></a>
   <a href="https://github.com/gulucaptain/SnapDAG-Skill/stargazers"><img src="https://img.shields.io/github/stars/gulucaptain/SnapDAG-Skill?style=flat-square&logo=github&label=Stars&color=F0A500&labelColor=2D3348" alt="GitHub stars"></a>
   <a href="#install"><img src="https://img.shields.io/badge/Agent_Skill-SKILL.md-1b2430?style=flat-square&labelColor=2D3348&logo=markdown&logoColor=white" alt="Agent skill"></a>
-  <img src="https://img.shields.io/badge/Version-v1.0-5d6672?style=flat-square&labelColor=2D3348" alt="Version 1.0">
+  <a href="#install"><img src="https://img.shields.io/badge/Codex-plugin-10a37f?style=flat-square&labelColor=2D3348" alt="Codex plugin"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-5d6672?style=flat-square&labelColor=2D3348" alt="MIT license"></a>
 </p>
 
 </div>
@@ -24,7 +25,7 @@ Follow up on any node with only that branch as context　|　Works with any agen
 
 <br>
 
-## How it works
+## 🧠 How it works: one branch, one context
 
 In one long chat, every branch of a question ends up in the same context. Ask about option B, and the model is still carrying the details of option A.
 
@@ -34,25 +35,29 @@ SnapDAG turns each question and answer into a node. When you follow up under a n
   <img src="assets/how-it-works.svg" width="78%" alt="Asking under “B’s risks”: the main path is sent in full, the ⌘-clicked node brings only its own content, other branches are left out.">
 </p>
 
-## Demo
+## 🎬 See it in 70 seconds
 
 <p align="center">
   <a href="https://youtu.be/fzAnT_PCsu0"><img src="assets/demo-preview.gif" width="88%" alt="Click a node and ask; the answer grows along that path. ⌘-click another node to bring it in as extra knowledge."></a>
 </p>
 
-## Get started
+## 🚀 Get started from your chat
 
 <p align="center">
-  <img src="assets/start.png" width="100%" alt="Two ways to start: ask your first question in SnapDAG, or load a chat you already had.">
+  <img src="assets/start.png" width="100%" alt="Two ways to start: open SnapDAG and ask, or turn the chat you are in into a map.">
 </p>
 
-**Start in the app.** Open SnapDAG and type a question. When an answer lists parallel options, each one becomes its own node. Click any node to keep asking.
+You use SnapDAG from your chat with Claude or Codex. There are two ways in:
 
-**Start from a chat.** With the skill installed, tell your agent *“Load this conversation into SnapDAG”*. It splits the chat into topics, lets you pick which ones to keep, shows an outline, and builds the map once you confirm. Your questions are kept word for word.
+**1. Open SnapDAG at the start.** In a new chat, say *“Open SnapDAG”*. Claude replies with a link to your own SnapDAG page (it sets the page up the first time); Codex opens the SnapDAG panel beside the chat. Type your first question in the map. When an answer lists parallel options, each one becomes its own node. Click any node to keep asking.
 
-**Need the web?** Questions asked inside SnapDAG can’t browse the web. Click **Copy to chat**, ask your agent with web search and files, then say *“write it back”* — the answer lands under the node you started from.
+**2. Turn the current chat into a map.** Already deep in a conversation? Say *“Organize this conversation with SnapDAG”*. The agent splits the chat into topics, lets you pick which ones to keep, shows an outline, and after you confirm builds the map and opens it. Your questions are kept word for word.
 
-## Features
+You can also start with a question: *“Use SnapDAG to research X”*. The agent answers it in the chat first, then makes that answer the root of a new map.
+
+**Need the web?** In the Codex edition, answers can search the web on their own. In the Claude edition, questions asked inside SnapDAG can’t browse: click **Copy to chat**, ask your agent with web search and files, then say *“write it back”* — the answer lands under the node you started from.
+
+## ✨ What you can do
 
 <p align="center">
   <img src="assets/feature-1.png" width="32%" alt="Drag to re-parent">
@@ -66,18 +71,51 @@ SnapDAG turns each question and answer into a node. When you follow up under a n
 
 Plus many maps in one place, editable nodes, and a live count of how much context each question carries. When a path gets long, distant nodes are trimmed to their first 500 characters.
 
-## Install
+<a id="install"></a>
 
-SnapDAG ships as a standard `SKILL.md` skill, so it works with any agent that loads skills. Copy the folder into your agent’s skills directory:
+## 📦 Install: Claude or Codex
+
+SnapDAG comes in two editions with the same map. Pick the one for the app you use.
+
+| | Claude edition | Codex edition |
+|---|---|---|
+| Runs in | Claude, as an artifact | Codex desktop app, as a plugin |
+| Answers from | your Claude account | your signed-in Codex account, with web search |
+| Maps saved in | Claude’s artifact storage | `~/.snapdag/` on your computer |
+| Folder | [`claude/`](claude) | [`codex/`](codex) |
+
+### ⚡ The easy way: let your agent install it
+
+Paste the repository link into a chat and ask your agent to install it:
+
+> Install SnapDAG from https://github.com/gulucaptain/SnapDAG-Skill. Follow the Install section of its README.
+
+- **In Codex**, Codex clones the repository and runs the installer for you; approve the commands when it asks. Restart Codex afterwards.
+- **In Claude** (web or desktop), Claude fetches the `claude/skills/snapdag` folder and prepares it as a skill file. Save it from the file card Claude shows, if your organization allows adding skills.
+
+Then say *“Open SnapDAG”*. If your agent cannot run commands or fetch files, use the manual steps below.
+
+### 🔧 Manual install
+
+**Claude edition.** It ships as a standard `SKILL.md` skill. Copy the folder into your agent’s skills directory:
 
 ```bash
-cp -r skills/snapdag <your-agent-skills-dir>/
+cp -r claude/skills/snapdag <your-agent-skills-dir>/
 ```
 
-For a chat app that installs skills from a file, zip the `skills/snapdag` folder and upload it.
+For a chat app that installs skills from a file, zip the `claude/skills/snapdag` folder and upload it.
+
+Then tell Claude *“Open SnapDAG”*. The first time, Claude publishes your own copy of the app (the skill folder carries it in `app/index.html`) and gives you the link; after that it reuses that page. The app needs Claude on the web or desktop, where artifacts can store data and ask Claude.
+
+**Codex edition.** Needs macOS, Node.js 22.13+ and the Codex CLI signed in. Then restart Codex and choose SnapDAG in a chat. Details in [codex/README.md](codex/README.md).
+
+```bash
+git clone https://github.com/gulucaptain/SnapDAG-Skill.git
+cd SnapDAG-Skill/codex && node scripts/install.mjs
+```
 
 <details>
-<summary><b>Keyboard shortcuts</b></summary>
+<summary><b>⌨️ Keyboard shortcuts</b></summary>
 
 <br>
 
@@ -94,18 +132,23 @@ For a chat app that installs skills from a file, zip the `skills/snapdag` folder
 </details>
 
 <details>
-<summary><b>How it is built</b></summary>
+<summary><b>🛠️ Under the hood</b></summary>
 
 <br>
 
 ```
 SnapDAG/
-├── app/index.html           the app, a single HTML file
-├── skills/snapdag/SKILL.md  the agent skill
-└── assets/                  images and the demo video
+├── claude/skills/snapdag/
+│   ├── SKILL.md                  the agent skill
+│   └── app/index.html            the Claude edition app, a single HTML file
+├── codex/                        the Codex edition plugin (see codex/README.md)
+├── assets/                       images and the demo video
+└── LICENSE
 ```
 
-`app/index.html` is the hosted app. It uses three capabilities from its host: `db` to store maps, `sample` to ask the model, and `downloads` to save Markdown. Opened directly in a browser, it runs in local mode: you can browse and download, maps stay in that browser, and asking is off.
+The Codex edition builds its panel from `claude/skills/snapdag/app/index.html` and swaps only the platform layer: maps go to a local SQLite file and answers come from the Codex App Server.
+
+`app/index.html` is the hosted app. It uses four capabilities from its host: `db` to store maps, `sample` to ask the model (with images), `assets` to keep the images you attach, and `downloads` to save Markdown. Opened directly in a browser, it runs in local mode: you can browse and download, maps stay in that browser, and asking is off.
 
 Maps live in the host’s document database, one document per node, so parallel answers never overwrite each other:
 
@@ -122,21 +165,26 @@ maps/<mapId>/nodes/<nodeId>  {p, k, t, a, s, r, c}
 | `a` | Markdown body |
 | `s` | Short title of a question node |
 | `r` | Ids of nodes used as extra knowledge |
+| `im` | Claude edition: ids of images attached to the question (the Codex edition keeps images as `snapdag-asset://` links inside the Markdown) |
 | `c` | Creation time in ms; siblings are ordered by it |
 
 </details>
 
-## Privacy
+## 🔒 Privacy: where your maps live
 
-Your maps are visible only to you. If you share SnapDAG from the Share menu, anyone who can open it can read every map in it.
+**Claude edition:** your maps are visible only to you. If you share SnapDAG from the Share menu, anyone who can open it can read every map in it.
 
-## Roadmap
+**Codex edition:** maps stay on your computer in `~/.snapdag/`. Only the branch you ask about, and any images in it, are sent to Codex with each question.
+
+## 🗺️ Roadmap
 
 - [x] Many maps, drag to re-parent, edit, undo, stop, parallel answers, search
 - [x] Agent skill: load a chat, start from the first question, write answers back
-- [ ] Local version that runs on files, with any command-line agent as the backend
+- [x] Codex edition: desktop plugin, maps saved on your computer, answers with web search
+- [x] Images in questions, diagrams in answers
+- [x] Open-source release (MIT)
 - [ ] A privacy reminder before sharing
-- [ ] Open-source release
+- [ ] Codex edition on Windows and Linux
 
 ## 📖 Citation
 
@@ -151,9 +199,13 @@ If SnapDAG helps your research or writing, please cite:
 }
 ```
 
+## 📄 License
+
+[MIT](LICENSE). Third-party packages used by the Codex edition are listed in [codex/THIRD_PARTY_NOTICES.md](codex/THIRD_PARTY_NOTICES.md).
+
 ## 🤝 Contributing
 
-Issues, feature ideas, and maps you built with SnapDAG are all welcome. If it helps you, a ⭐ star helps others find it.
+Issues and feature ideas you built with SnapDAG are all welcome. If it helps you, a ⭐ star helps others find it.
 
 <br>
 

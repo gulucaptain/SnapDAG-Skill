@@ -1,0 +1,5 @@
+import {mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {Store} from '../server/store.mjs';import {CodexClient} from '../server/codex.mjs';import {Jobs} from '../server/jobs.mjs';
+const dir=mkdtempSync(join(tmpdir(),'snapdag-probe-')),store=new Store(dir),c=new CodexClient(dir),jobs=new Jobs(store,c);store.mutate([{type:'putMap',mapId:'mtest',data:{title:'验证'}}]);
+const deadline=setTimeout(()=>{console.error('Probe timed out');jobs.close();process.exit(1);},150000);
+try{for(let i=0;i<2;i++){const id='nprobe'+i;jobs.start({mapId:'mtest',nodeId:id,question:'用两句话解释机器人仿真中，训练环境与测试环境应该如何划分以避免数据泄漏。不要联网。',tier:'default'});let j;do{await new Promise(r=>setTimeout(r,300));j=store.getJob(id);}while(['queued','running'].includes(j.status));console.log(JSON.stringify({run:i+1,status:j.status,model:j.model,effort:j.effort,metrics:j.metrics,text:j.text,error:j.error}));if(j.status!=='completed')throw Error(j.error);}}finally{clearTimeout(deadline);jobs.close();store.close();setTimeout(()=>rmSync(dir,{recursive:true,force:true}),1800);}

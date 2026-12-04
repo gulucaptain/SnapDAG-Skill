@@ -1,0 +1,35 @@
+{
+  "name": "snapdag-codex",
+  "version": "0.2.0",
+  "description": "SnapDAG for Codex: a mind map for branching questions, answered by your signed-in Codex.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gulucaptain/SnapDAG-Skill.git",
+    "directory": "codex"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "install-plugin": "node scripts/install.mjs",
+    "probe:answer": "node scripts/real-probe.mjs",
+    "probe:image": "node scripts/image-probe.mjs",
+    "probe:reconnect": "node scripts/reconnect-probe.mjs",
+    "start": "node dist/server.mjs",
+    "sync-ui": "node -e \"require('node:fs').copyFileSync('../claude/skills/snapdag/app/index.html','app/upstream.html')\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "1.7.5",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "jsdom": "^27.4.0"
+  }
+}

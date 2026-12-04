@@ -37,6 +37,8 @@ button,select,textarea,input{font:inherit;color:inherit}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .status{margin-left:auto;font-size:13px;color:var(--mute)}
 .conn{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none;margin-left:auto;margin-right:-4px;transition:background .2s}.conn+.status{margin-left:0}
+.btn.rc{height:30px;min-height:30px;padding:0 10px;font-size:13px;gap:5px;display:inline-flex;align-items:center;color:var(--mute)}.btn.rc:hover{color:var(--ink)}.btn.rc i{font-style:normal;display:inline-block}.btn.rc.spin i{animation:rcspin .8s linear infinite}@keyframes rcspin{to{transform:rotate(360deg)}}
+@media(max-width:600px){.btn.rc span{display:none}}
 .conn.on{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.2)}.conn.warn{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.2)}
 .popwrap{position:relative}
 .pop{position:absolute;top:calc(100% + 8px);left:0;z-index:20;width:290px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:14px;display:grid;gap:8px}
@@ -83,7 +85,7 @@ button,select,textarea,input{font:inherit;color:inherit}
     <button class="btn" id="bCopy" type="button">下载 Markdown</button>
     <span class="popwrap"><button class="btn" id="bCustom" type="button" aria-haspopup="dialog" aria-expanded="false">自定义</button><div class="pop" id="pop" role="dialog" aria-label="自定义外观" hidden><div class="pl">外观</div><div class="seg" id="segTheme"><button type="button" data-th="light">白底黑字</button><button type="button" data-th="dark">黑底白字</button><button type="button" data-th="auto">跟随系统</button></div><div class="pl">主题色</div><div class="sw" id="sw"></div></div></span>
     <button class="btn" id="bRef" type="button" aria-pressed="false" title="手机和平板用：开启后，点击节点即可把它作为附加知识加入或移除">触屏多选</button>
-    <span class="conn" id="conn" aria-hidden="true"></span><span class="status" id="status">正在连接…</span>
+    <span class="conn" id="conn" aria-hidden="true"></span><span class="status" id="status">正在连接…</span><button class="btn rc" id="bRc" type="button" title="重新连接存储：右上角状态不对，或者导图没有及时同步时点一下"><i aria-hidden="true">⟳</i><span>刷新连接</span></button>
     <span class="hintx" id="hx" title="点 Claude 面板右上角的 ⤢ 按钮，可隐藏对话、展开为整窗">⤢ 右上角可展开<button type="button" aria-label="不再提示">×</button></span>
   </header>
   <div class="main">
@@ -99,9 +101,9 @@ button,select,textarea,input{font:inherit;color:inherit}
 .world path.refl{stroke:var(--red);stroke-dasharray:5 5;stroke-width:1.5;opacity:.75}
 .node{position:absolute;width:260px;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;box-shadow:0 1px 0 rgba(0,0,0,.04);transition:opacity .15s}
 .node:hover{border-color:var(--mute)}
-.node.opt{border-radius:999px/40px;border-color:var(--red);border-width:2px}
+.node.opt{border-radius:999px/40px;border-style:dashed;border-color:var(--mute)}.node.opt .k{color:var(--red)}
 .node.sel{box-shadow:0 0 0 3px var(--redsoft);border-color:var(--red)}
-.node.path{border-color:var(--red)}
+.node.path{border-color:var(--red)}.node.opt.sel,.node.opt.path{border-style:solid}
 .node.ref{border-style:dashed;border-color:var(--red);box-shadow:0 0 0 3px var(--redsoft)}
 .node.ref::after{content:"知识";position:absolute;top:-10px;left:12px;background:var(--red);color:var(--onacc,#fff);font-size:11px;border-radius:6px;padding:0 6px;line-height:18px}
 .node.dragging{opacity:.85;z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.2);cursor:grabbing;pointer-events:none}
@@ -155,6 +157,16 @@ button,select,textarea,input{font:inherit;color:inherit}
 .ask{border-top:1px solid var(--line);padding:12px 16px;display:grid;gap:8px}
 .ask textarea{width:100%;min-height:76px;max-height:200px;resize:vertical;border:1.5px solid var(--line);border-radius:10px;padding:10px;font-size:16px;background:var(--bg)}
 .ask .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.md a{color:var(--red);overflow-wrap:anywhere}.md img{max-width:100%;height:auto;border-radius:8px;cursor:zoom-in}
+.fig{margin:0 0 12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}.fig>img{display:block;margin:0 auto;max-width:100%;max-height:520px;height:auto;cursor:zoom-in}
+.fig .wait{margin:0;color:#6b7280;font-size:13px;text-align:center}.figc{margin:-6px 0 12px;font-size:12px;color:var(--mute)}.figc summary{cursor:pointer;width:max-content}.figc pre{margin-top:6px}
+.imgs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.imgs img{width:104px;height:78px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:var(--bg)}
+.node .im{display:flex;gap:4px;margin-top:6px;align-items:center}.node .im img{width:52px;height:40px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:var(--bg)}.node .im span{font-size:11px;color:var(--mute)}
+img.bad{opacity:.25}
+.pend{display:flex;flex-wrap:wrap;gap:8px}.pend:empty{display:none}.pend span{position:relative}.pend img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+.pend button{position:absolute;right:-7px;top:-7px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px;line-height:18px;padding:0;cursor:pointer}
+.ask.drag{outline:2px dashed var(--red);outline-offset:-6px}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:40;padding:24px;cursor:zoom-out}.lb[hidden]{display:none}.lb img{max-width:100%;max-height:100%;background:#fff;border-radius:8px}
 .ask select{border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px;background:var(--panel);font-size:14px}
 .ask .hint{font-size:12px;color:var(--mute);flex:1 1 140px}
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;padding:16px;z-index:40}
@@ -168,10 +180,12 @@ button,select,textarea,input{font:inherit;color:inherit}
       <nav class="crumb" id="crumb" aria-label="上下文路径"></nav>
       <div class="detail" id="detail"></div>
       <form class="ask" id="askForm">
-        <label for="q" class="hint" style="flex:none">向主节点提问：主节点带完整路径；<span class="kb">按住 ⌘ 或 Ctrl 点击其他节点</span><span class="touch">打开“触屏多选”后点击其他节点</span>，可把它作为附加知识（只用该节点自身内容）</label>
+        <label for="q" class="hint" style="flex:none">沿分支提问 · <span class="kb">⌘/Ctrl 点击节点</span><span class="touch">“触屏多选”后点击节点</span>补充上下文</label>
         <div class="refs" id="refs"></div>
+        <div class="pend" id="pend"></div>
         <textarea id="q" placeholder="例如：这个方向的数据怎么构造？"></textarea>
         <div class="row">
+          <button class="btn" id="bImg" type="button" hidden title="附加图片：也可以直接粘贴或拖进提问框">图片</button><input type="file" id="fImg" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
           <select id="tier" aria-label="思考深度">
             <option value="quick">快速</option>
             <option value="default" selected>标准</option>
@@ -185,6 +199,7 @@ button,select,textarea,input{font:inherit;color:inherit}
     </aside>
   </div>
 </div>
+<div class="lb" id="lb" hidden><img alt="放大查看的图片"></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastBtn">撤销</button></div>
 <div class="dlg" id="dlg" role="dialog" aria-modal="true"><div><p id="dlgMsg"></p><input id="dlgIn" hidden><div class="acts"><button class="btn primary" id="dlgOk" type="button">确定</button><button class="btn" id="dlgNo" type="button">取消</button></div></div></div>
 <script>
@@ -194,11 +209,13 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const LS = {get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
 const newId = p => (p || 'n') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-let DB = null, SAMPLE = null, DL = null, started = false;
+let DB = null, SAMPLE = null, DL = null, ASSETS = null, IMGLIM = null, started = false;
+let pend = [], imgNums = null; const mmCache = new Map();
+const blobUrl = id => /^[A-Za-z0-9_-]{8,64}$/.test(String(id)) ? '/_blob/' + id : '';
 let maps = {}, cur = null, draft = null, opened = false, pendingMap = null; const goneMaps = new Set();
 let dbn = {}, live = {}, N = [], BY = {}, KIDS = {};
 let ui = {sel: null, collapsed: []}, refs = [], refMode = false, editing = false, needFit = true, hits = null, hitIdx = -1;
-let view = {x: 40, y: 40, k: 1}, unsubNodes = null, nodeTimer = null;
+let view = {x: 40, y: 40, k: 1}, unsubNodes = null, nodeTimer = null, unsubMaps = null, reconnecting = false;
 const want = (() => { const h = decodeURIComponent((location.hash || '').slice(1)); const [m, n] = h.split('/'); return {m: m || null, n: n || null}; })();
 
 /* ---------- store: db when available, otherwise this browser ---------- */
@@ -215,16 +232,17 @@ const store = {
   delMap: (m) => DB ? queue(m, () => DB.doc('maps/' + m).delete()) : (delete LDB.maps[m], delete LDB.nodes[m], saveL(), Promise.resolve())
 };
 const failMsg = e => e && e.code === 'quota_exceeded' ? '存储已满，删掉一些旧导图后再试' : e && e.code === 'invalid_argument' ? '没有写入权限，或内容太大' : '保存失败：' + (e && e.message || '未知错误');
-const clean = n => { const o = {p: n.p || null, k: n.k, t: n.t || '', a: n.a || '', c: n.c || Date.now()}; if (n.s) o.s = n.s; if (n.r && n.r.length) o.r = n.r; return o; };
+const clean = n => { const o = {p: n.p || null, k: n.k, t: n.t || '', a: n.a || '', c: n.c || Date.now()}; if (n.s) o.s = n.s; if (n.r && n.r.length) o.r = n.r; if (n.im && n.im.length) o.im = n.im; return o; };
 
 /* ---------- maps ---------- */
 function watchMaps() {
   if (!DB) { maps = {...LDB.maps}; afterMaps(); return; }
-  const t = setTimeout(() => { setConn('warn', '暂时连不上存储'); setStatus('暂时连不上存储，会自动重试'); }, 10000);
-  DB.collection('maps').onSnapshot(s => {
-    if (!s.metadata.fromCache) clearTimeout(t);
+  if (unsubMaps) { unsubMaps(); unsubMaps = null; }
+  const t = setTimeout(() => { reconnectDone(); setConn('warn', '暂时连不上存储'); setStatus('暂时连不上存储，可以点“刷新连接”再试'); }, 10000);
+  unsubMaps = DB.collection('maps').onSnapshot(s => {
+    if (!s.metadata.fromCache) { clearTimeout(t); if (reconnecting && (!cur || cur === draft)) { reconnectDone(); connOk(); setStatus('已重新连接'); } }
     maps = {}; s.docs.forEach(d => { maps[d.id] = d.data(); }); afterMaps();
-  }, e => { clearTimeout(t); setStatus('读取导图列表失败：' + (e && e.message || e && e.code)); });
+  }, e => { clearTimeout(t); reconnectDone(); setConn('warn', '读取失败'); setStatus('读取导图列表失败，可以点“刷新连接”再试'); });
 }
 const mapOrder = () => Object.keys(maps).filter(id => !goneMaps.has(id)).sort((a, b) => (maps[b].updatedAt || 0) - (maps[a].updatedAt || 0));
 function afterMaps() {
@@ -247,13 +265,14 @@ function openMap(id) {
 }
 function subscribe(id) {
   if (!DB) { dbn = {...(LDB.nodes[id] || {})}; merge(); return; }
-  setStatus('正在读取导图…');
+  if (unsubNodes) { unsubNodes(); unsubNodes = null; }
+  if (!reconnecting) setStatus('正在读取导图…');
   let t = setTimeout(() => { setConn('warn', '暂时连不上存储'); setStatus(N.length ? '连不上存储，显示的可能不是最新内容' : '暂时连不上存储，会自动重试'); }, 10000);
   unsubNodes = DB.collection(`maps/${id}/nodes`).onSnapshot(s => {
     if (id !== cur) return;
-    if (!s.metadata.fromCache && t) { clearTimeout(t); t = null; connOk(); setStatus(SAMPLE ? '已连接' : '只读：这个视图不能向 Claude 提问'); }
+    if (!s.metadata.fromCache && t) { clearTimeout(t); t = null; const was = reconnecting; reconnectDone(); connOk(); setStatus(SAMPLE ? (was ? '已重新连接' : '已连接') : '只读：这个视图不能向 Claude 提问'); }
     dbn = {}; s.docs.forEach(d => { dbn[d.id] = d.data(); }); merge();
-  }, e => { if (t) clearTimeout(t); setConn('warn', '读取失败'); setStatus('读取导图失败：' + (e && e.message || e && e.code)); });
+  }, e => { if (t) clearTimeout(t); reconnectDone(); setConn('warn', '读取失败'); setStatus('读取导图失败，可以点“刷新连接”再试'); });
 }
 async function materializeDraft(q) {
   const id = draft, now = Date.now(); draft = null; pendingMap = id;
@@ -291,13 +310,16 @@ function select(id) { ui.sel = id; ui.draftRoot = false; refs = []; editing = fa
 
 function md(src) {
   const lines = String(src || '').split('\n'); let html = '', list = null, para = [], code = null, table = null;
-  const inline = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  const inline = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^)]*&quot;)?\)/g, (m0, alt, u) => /^(\/_blob\/[A-Za-z0-9_-]+|data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=]+)$/.test(u) ? `<img src="${u}" alt="${alt}">` : /^https:\/\//.test(u) ? `<a href="${u}" target="_blank" rel="noopener noreferrer">图片：${alt || '打开链接'} ↗</a>` : (alt ? '〔图片：' + alt + '〕' : '〔图片〕'))
+    .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   const flushP = () => { if (para.length) { html += '<p>' + para.map(inline).join('<br>') + '</p>'; para = []; } };
   const flushL = () => { if (list) { html += `<${list.t}>` + list.items.map(i => '<li>' + inline(i) + '</li>').join('') + `</${list.t}>`; list = null; } };
   const flushT = () => { if (table) { const rows = table.filter(r => !/^\|?\s*:?-{2,}/.test(r.trim())).map(r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())); html += '<div class="tw"><table>' + rows.map((r, i) => '<tr>' + r.map(c => (i ? '<td>' : '<th>') + inline(c) + (i ? '</td>' : '</th>')).join('') + '</tr>').join('') + '</table></div>'; table = null; } };
+  let lang = '';
   for (const ln of lines) {
-    if (code !== null) { if (/^```/.test(ln)) { html += '<pre><code>' + esc(code.join('\n')) + '</code></pre>'; code = null; } else code.push(ln); continue; }
-    if (/^```/.test(ln)) { flushP(); flushL(); flushT(); code = []; continue; }
+    if (code !== null) { if (/^```/.test(ln)) { html += fence(lang, code.join('\n')); code = null; } else code.push(ln); continue; }
+    if (/^```/.test(ln)) { flushP(); flushL(); flushT(); code = []; lang = (ln.match(/^```\s*([\w-]*)/)[1] || '').toLowerCase(); continue; }
     if (/^\s*\|/.test(ln)) { flushP(); flushL(); (table ||= []).push(ln); continue; } else flushT();
     let m;
     if ((m = ln.match(/^#{1,4}\s+(.*)/))) { flushP(); flushL(); html += '<h3>' + inline(m[1]) + '</h3>'; continue; }
@@ -306,10 +328,39 @@ function md(src) {
     if (!ln.trim()) { flushP(); flushL(); continue; }
     flushL(); para.push(ln);
   }
-  if (code !== null) html += '<pre><code>' + esc(code.join('\n')) + '</code></pre>';
+  if (code !== null) html += lang === 'svg' || lang === 'mermaid' ? '<div class="fig"><p class="wait">正在画图…</p></div>' : '<pre><code>' + esc(code.join('\n')) + '</code></pre>';
   flushP(); flushL(); flushT(); return html;
 }
-const plain = a => String(a || '').replace(/^\s*([#>|]+|[-*]|\d+[.)])\s*/gm, '').replace(/[*`|]/g, '').replace(/-{3,}/g, '').slice(0, 220);
+const svgUri = x => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x);
+const codeBox = (label, c) => `<details class="figc"><summary>${label}</summary><pre><code>${esc(c)}</code></pre></details>`;
+function fence(lang, c) {
+  if (lang === 'svg' || (!lang && /^\s*<svg[\s>]/.test(c))) {
+    if (!/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(c)) return '<pre><code>' + esc(c) + '</code></pre>';
+    let x = c.trim().replace(/^<\?xml[^>]*>\s*/, ''); if (!/xmlns=/.test(x.slice(0, 300))) x = x.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+    return `<div class="fig"><img alt="示意图" src="${svgUri(x)}"></div>` + codeBox('查看 SVG 代码', c);
+  }
+  if (lang === 'mermaid') {
+    const hit = mmCache.get(c);
+    const box = hit && hit !== 'ERR' ? `<div class="fig"><img alt="示意图" src="${hit}"></div>` : hit === 'ERR' ? '<div class="fig"><p class="wait">这张图的语法有误，没能画出来，下面是原始代码</p></div>' : `<div class="fig mm" data-code="${esc(c)}"><p class="wait">正在画图…</p></div>`;
+    return box + codeBox('查看图表代码', c);
+  }
+  return '<pre><code>' + esc(c) + '</code></pre>';
+}
+let mmLib = null, mmN = 0;
+function loadMermaid() {
+  return mmLib ||= new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js'; sc.onload = () => { try { window.mermaid.initialize({startOnLoad: false, securityLevel: 'strict', theme: 'default', htmlLabels: false, flowchart: {htmlLabels: false}, fontFamily: '"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif'}); ok(window.mermaid); } catch (e) { no(e); } }; sc.onerror = () => { mmLib = null; no(new Error('load')); }; document.head.appendChild(sc); });
+}
+async function drawMermaid(root) {
+  const boxes = [...root.querySelectorAll('.mm[data-code]')]; if (!boxes.length) return;
+  let mm; try { mm = await loadMermaid(); } catch (e) { boxes.forEach(b => { b.querySelector('.wait').textContent = '画图组件加载失败，下面是原始代码'; b.removeAttribute('data-code'); }); return; }
+  for (const b of boxes) {
+    const c = b.dataset.code; if (c == null) continue; b.removeAttribute('data-code');
+    if (!mmCache.has(c)) { const id = 'mmd' + (++mmN); try { const r = await mm.render(id, c); mmCache.set(c, svgUri(r.svg)); } catch (e) { mmCache.set(c, 'ERR'); } const tmp = document.getElementById('d' + id) || document.getElementById(id); if (tmp && !b.contains(tmp)) tmp.remove(); }
+    const v = mmCache.get(c); if (!b.isConnected) continue;
+    if (v === 'ERR') b.querySelector('.wait').textContent = '这张图的语法有误，没能画出来，下面是原始代码'; else b.innerHTML = `<img alt="示意图" src="${v}">`;
+  }
+}
+const plain = a => String(a || '').replace(/```\s*(svg|mermaid)[\s\S]*?(```|$)/gi, ' 〔示意图〕 ').replace(/!\[([^\]]*)\]\([^)]*\)/g, '〔图片〕').replace(/\[([^\]]+)\]\(https?:[^)]*\)/g, '$1').replace(/^\s*([#>|]+|[-*]|\d+[.)])\s*/gm, '').replace(/[*`|]/g, '').replace(/-{3,}/g, '').slice(0, 220);
 
 /* ---------- layout & render ---------- */
 const W = 260, GX = 70, GY = 18;
@@ -328,6 +379,7 @@ function render() {
     d.dataset.id = n.id; d.tabIndex = 0; d.setAttribute('role', 'button');
     d.innerHTML = `<div class="k">${n.k === 'o' ? '方案' : n.p ? '追问' : '主题'}</div><div class="t"></div><div class="b"></div>`;
     d.querySelector('.t').textContent = title(n); d.querySelector('.b').textContent = n.busy && !n.a ? '正在思考…' : plain(n.a);
+    if (n.im && n.im.length) { const im = document.createElement('div'); im.className = 'im'; n.im.slice(0, 3).forEach(id => { const u = blobUrl(id); if (!u) return; const g = new Image(); g.alt = ''; g.loading = 'lazy'; g.src = u; g.onerror = () => g.classList.add('bad'); im.appendChild(g); }); if (n.im.length > 3) { const sp = document.createElement('span'); sp.textContent = '+' + (n.im.length - 3); im.appendChild(sp); } d.appendChild(im); }
     if (!n.busy) { const x = document.createElement('button'); x.className = 'del'; x.type = 'button'; x.dataset.del = n.id; x.textContent = '×'; x.title = '删除这个节点及其分支（可撤销）'; x.setAttribute('aria-label', '删除这个节点及其分支'); d.appendChild(x); }
     const kc = kids(n.id).length;
     if (kc) { const t = document.createElement('button'); t.className = 'tg'; t.type = 'button'; t.dataset.tg = n.id; t.textContent = isCollapsed(n.id) ? kc : '−'; t.setAttribute('aria-label', isCollapsed(n.id) ? '展开' : '折叠'); d.appendChild(t); }
@@ -390,6 +442,8 @@ function renderSide() {
     <div class="acts">${n.busy ? '<button class="btn" type="button" id="aStop">停止生成</button>' : `<button class="btn" type="button" id="aEdit">编辑</button><button class="btn" type="button" id="aDel">${n.p ? '删除此分支' : '删除整个主题'}</button>${n.k === 'q' ? '<button class="btn" type="button" id="aRe">重新回答</button>' : ''}<button class="btn" type="button" id="aRoot">在此导图新建主题</button>`}</div>`;
   $('detail').querySelector('h2').textContent = title(n);
   if (n.k === 'q' && (n.p || n.s)) { const long = n.t.length > 120 || n.t.split('\n').length > 3; const qb = document.createElement(long ? 'details' : 'div'); qb.className = 'qbox'; if (long) { const sm = document.createElement('summary'); sm.textContent = '你的问题（点击展开全文）'; qb.appendChild(sm); qb.appendChild(document.createTextNode(n.t)); } else qb.textContent = '你的问题：' + n.t; $('detail').querySelector('h2').after(qb); }
+  if (n.im && n.im.length) { const g = document.createElement('div'); g.className = 'imgs'; n.im.forEach((id, i) => { const u = blobUrl(id); if (!u) return; const im = new Image(); im.src = u; im.alt = `你附带的图片 ${i + 1}`; im.onerror = () => im.classList.add('bad'); g.appendChild(im); }); ($('detail').querySelector('.qbox') || $('detail').querySelector('h2')).after(g); }
+  drawMermaid($('detail'));
   if (n.r && n.r.length) { const rr = document.createElement('div'); rr.className = 'qbox'; rr.style.borderLeftStyle = 'dashed'; rr.textContent = '本回答参考的附加知识：' + n.r.map(id => byId(id) ? title(byId(id)) : '（已删除）').join('、'); ($('detail').querySelector('.qbox') || $('detail').querySelector('h2')).after(rr); }
 }
 function renderEdit() {
@@ -405,8 +459,9 @@ function renderEdit() {
 
 /* ---------- context ---------- */
 const BUDGET = 24000, KEEP = 2;
-const fmtNode = (n, i, a) => n.k === 'o' ? `【第${i + 1}步·用户选中的方案】${n.t}\n${a}` : `【第${i + 1}步·${i === 0 ? '主题' : '追问'}】${n.t}\n【回答】\n${a}`;
-const brief = a => { const s = String(a || '').replace(/\n{2,}/g, '\n'); return s.length > 500 ? s.slice(0, 500) + '…（较远的上下文，已压缩）' : s; };
+const imgTag = n => { if (!n.im || !n.im.length) return ''; const k = imgNums && imgNums[n.id]; return k && k.length ? `\n【用户在这一步附了图：${k.map(x => '图' + x).join('、')}】` : `\n【用户在这一步附了 ${n.im.length} 张图片，这次没有一起发送】`; };
+const fmtNode = (n, i, a) => n.k === 'o' ? `【第${i + 1}步·用户选中的方案】${n.t}\n${a}` : `【第${i + 1}步·${i === 0 ? '主题' : '追问'}】${n.t}${imgTag(n)}\n【回答】\n${a}`;
+const brief = a => { const s = String(a || '').replace(/```\s*(svg|mermaid)[\s\S]*?(```|$)/gi, '〔一张示意图，代码略〕').replace(/\n{2,}/g, '\n'); return s.length > 500 ? s.slice(0, 500) + '…（较远的上下文，已压缩）' : s; };
 function buildCtx(path) {
   const parts = path.map((n, i) => fmtNode(n, i, n.a || ''));
   let total = parts.reduce((s, x) => s + x.length, 0), comp = 0;
@@ -417,13 +472,13 @@ function refTxt(path, rs) {
   const ids = new Set(path.map(n => n.id));
   const all = [...new Set([...path.flatMap(n => n.r || []), ...(rs || [])])].filter(id => !ids.has(id) && byId(id));
   if (!all.length) return '';
-  return '【附加知识：用户从其他分支引用的节点，只含节点自身内容】\n' + all.map((id, i) => { const x = byId(id); return `〔引用${i + 1}〕${x.k === 'o' ? '方案' : '问答'}：${x.t}${x.a ? '\n' + brief(x.a) : ''}`; }).join('\n\n');
+  return '【附加知识：用户从其他分支引用的节点，只含节点自身内容】\n' + all.map((id, i) => { const x = byId(id); return `〔引用${i + 1}〕${x.k === 'o' ? '方案' : '问答'}：${x.t}${imgTag(x)}${x.a ? '\n' + brief(x.a) : ''}`; }).join('\n\n');
 }
 function updateHint() {
   const path = pathTo(ui.sel), c = buildCtx(path), r = refTxt(path, refs).length, k = ((c.total + r) / 1000).toFixed(1);
   $('askHint').textContent = (path.length ? `上下文约 ${k}k 字` + (c.comp ? `，较远 ${c.comp} 步已压缩` : '') : '新主题，没有上下文') + ' · Enter 发送';
 }
-function buildPrompt(path, question, rs) {
+function buildPrompt(path, question, rs, qImgs) {
   const c = buildCtx(path);
   return `你是一位严谨的研究助理，正在和用户用“思维导图”的方式对话。下面是从根节点到当前节点的路径（主上下文），以及用户从其他分支引用的“附加知识”（如有）。只使用这些内容，其余分支不要提及。附加知识与路径内容冲突时，明确指出冲突，并优先采信用户的更正。
 
@@ -432,14 +487,16 @@ ${c.text || '（这是一个新主题，还没有之前的上下文。）'}
 ${refTxt(path, rs)}
 
 【用户在当前节点下的新问题】
-${question}
+${question}${qImgs && qImgs.length ? `\n【用户随这个问题附了图：${qImgs.map(x => '图' + x).join('、')}，请仔细看图再回答，提到图时用这些编号】` : ''}
 
 回答要求：
 - 用中文，Markdown，直接、具体、有依据，避免空话；不确定的地方明说。
 - 第一行固定写「标题：xxx」，用不超过 16 个字概括用户这个问题，作为思维导图的节点名；第二行起才是正文。
 - 篇幅与问题相称。
 - 如果回答包含 2–6 个彼此并列、值得分别深入的方案或方向：先写一段总述；然后每个方案单独成节，节标题行严格写成「### 方案：方案名」（方案名不超过 14 字），节内写这个方案的完整内容（想法、具体做法、数据或依据、风险等），不要只写一句摘要；所有方案之后如有总体建议，用「### 建议」开头另起一节。
-- 没有并列方案时，正常作答，不要使用「### 方案：」这种标题。`;
+- 没有并列方案时，正常作答，不要使用「### 方案：」这种标题。
+- 只有当一张图明显比文字更清楚时（流程、结构、关系、对比、示意）才画图，每个回答最多 2 张：流程图、结构图、时序图用 \`\`\`mermaid 代码块（节点文字含标点或空格时加双引号）；需要自由绘制的示意图用 \`\`\`svg 代码块，写完整的 <svg>，带 viewBox，宽 640 以内，白底，用属性设置颜色和字号，不要用 <style>、脚本、外部图片或字体。
+- 不要用 ![](网址) 引用网上的图片，这里显示不了。`;
 }
 function splitAnswer(text) {
   const lines = String(text || '').split('\n'); const rest = [], opts = []; let cur2 = null;
@@ -453,12 +510,67 @@ function splitAnswer(text) {
   return {body: rest.join('\n').trim() + '\n\n**分出的方案**：' + opts.map(o => o.title).join('、') + '（点击对应节点查看完整内容）', opts: opts.map(o => ({title: o.title, a: o.lines.join('\n').trim()}))};
 }
 
+/* ---------- images ---------- */
+async function fetchBlob(id) { const u = blobUrl(id); if (!u) return null; try { const r = await fetch(u); return r.ok ? await r.blob() : null; } catch (e) { return null; } }
+async function gatherImgs(path, node, files) {
+  const max = IMGLIM ? IMGLIM.maxCount : 0, nums = {}, blobs = []; if (!max) return {blobs, nums};
+  const want = [];
+  (files.length ? files.map(f => [node.id, f]) : (node.im || []).map(id => [node.id, id])).forEach(x => want.push(x));
+  for (let i = path.length - 1; i >= 0; i--) (path[i].im || []).forEach(id => want.push([path[i].id, id]));
+  for (const id of node.r || []) { const x = byId(id); if (x) (x.im || []).forEach(i2 => want.push([x.id, i2])); }
+  for (const [nid, src] of want) {
+    if (blobs.length >= max) break;
+    const b = src instanceof Blob ? src : await fetchBlob(src); if (!b) continue;
+    blobs.push(b); (nums[nid] ||= []).push(blobs.length);
+  }
+  return {blobs, nums};
+}
+function renderPend() {
+  const box = $('pend'); box.innerHTML = '';
+  pend.forEach((x, i) => { const sp = document.createElement('span'); const im = new Image(); im.src = x.url; im.alt = '待发送的图片 ' + (i + 1); const b = document.createElement('button'); b.type = 'button'; b.textContent = '×'; b.dataset.rm = i; b.setAttribute('aria-label', '移除这张图片'); sp.append(im, b); box.appendChild(sp); });
+}
+function clearPend() { pend.forEach(x => URL.revokeObjectURL(x.url)); pend = []; renderPend(); }
+function addFiles(list) {
+  if (!IMGLIM) { setStatus('这个视图不能发送图片'); return; }
+  const ok = IMGLIM.mediaTypes || ['image/png', 'image/jpeg', 'image/webp', 'image/gif']; let skipped = 0;
+  for (const f of list) {
+    if (!f || !ok.includes(f.type) || f.size > IMGLIM.maxInputBytes) { if (f && /^image\//.test(f.type)) skipped++; continue; }
+    if (pend.length >= IMGLIM.maxCount) { setStatus(`每次最多附 ${IMGLIM.maxCount} 张图片`); break; }
+    pend.push({file: f, url: URL.createObjectURL(f)});
+  }
+  if (skipped) setStatus(`有 ${skipped} 张图片格式不支持或太大，已跳过`);
+  renderPend(); $('q').focus();
+}
+$('bImg').addEventListener('click', () => $('fImg').click());
+$('fImg').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+$('pend').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; const [x] = pend.splice(+b.dataset.rm, 1); if (x) URL.revokeObjectURL(x.url); renderPend(); });
+$('q').addEventListener('paste', e => { const fs = [...(e.clipboardData && e.clipboardData.files || [])].filter(f => /^image\//.test(f.type)); if (!fs.length || !IMGLIM) return; if (!e.clipboardData.getData('text/plain')) e.preventDefault(); addFiles(fs); });
+{ const af = $('askForm'); let dc = 0;
+  af.addEventListener('dragenter', e => { if (IMGLIM && [...e.dataTransfer.types].includes('Files')) { dc++; af.classList.add('drag'); } });
+  af.addEventListener('dragleave', () => { if (--dc <= 0) { dc = 0; af.classList.remove('drag'); } });
+  af.addEventListener('dragover', e => { if (IMGLIM && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  // A file dropped anywhere else must not replace the page.
+  for (const ev of ['dragover', 'drop']) document.addEventListener(ev, e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  af.addEventListener('drop', e => { dc = 0; af.classList.remove('drag'); if (!IMGLIM) return; const fs = [...e.dataTransfer.files].filter(f => /^image\//.test(f.type)); if (fs.length) { e.preventDefault(); addFiles(fs); } });
+}
+{ const lb = $('lb');
+  $('detail').addEventListener('click', e => { const im = e.target.closest('.fig img, .imgs img, .md img'); if (!im || im.classList.contains('bad')) return; lb.querySelector('img').src = im.src; lb.hidden = false; });
+  lb.addEventListener('click', () => { lb.hidden = true; lb.querySelector('img').removeAttribute('src'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !lb.hidden) { lb.hidden = true; } });
+}
+
 /* ---------- asking ---------- */
 const MAXP = 3;
 async function ask(question, parentId, reuse) {
   question = String(question || '').trim(); if (!question) return;
   if (!SAMPLE) { showDlg('当前视图不能向 Claude 提问。请在 claude.ai 里打开 SnapDAG；也可以点“复制到对话”，把这条分支带到 Claude 对话里问。'); return; }
   if (Object.values(live).filter(x => x.busy).length >= MAXP) { setStatus(`同时最多 ${MAXP} 个回答，等一个完成再问`); return; }
+  const files = reuse ? [] : pend.map(x => x.file); let imIds = [];
+  if (files.length && ASSETS) {
+    setStatus(`正在上传 ${files.length} 张图片…`);
+    try { for (const f of files) imIds.push((await ASSETS.upload(f)).id); }
+    catch (e) { setStatus(e && e.code === 'too_large' ? '图片太大，换一张小一点的' : e && e.code === 'unsupported_type' ? '只支持 PNG、JPEG、WebP、GIF 图片' : e && e.code === 'quota_or_state' ? '图片存储空间已满' : '图片上传失败：' + (e && e.message || '未知错误')); return; }
+  }
   const mapId = cur;
   if (mapId === draft) await materializeDraft(question);
   if (parentId && !byId(parentId)) return;
@@ -468,7 +580,8 @@ async function ask(question, parentId, reuse) {
   if (reuse) {
     for (const k of kids(reuse.id)) if (k.k === 'o') { for (const d of subtree(k.id)) store.delNode(mapId, d); }
     node = {...clean(reuse), id: reuse.id, a: ''};
-  } else { node = {id: newId(), p: parentId || null, k: 'q', t: question, a: '', c: Date.now()}; if (rs.length) node.r = rs; }
+  } else { node = {id: newId(), p: parentId || null, k: 'q', t: question, a: '', c: Date.now()}; if (rs.length) node.r = rs; if (imIds.length) node.im = imIds; }
+  if (files.length) clearPend();
   Object.assign(node, {busy: true, map: mapId, ctrl: new AbortController(), raw: ''});
   live[node.id] = node; refs = []; ui.sel = node.id; ui.draftRoot = false; ui.collapsed = ui.collapsed.filter(x => x !== parentId); saveUi(); editing = false;
   merge(); focusNode(node.id); setStatus('Claude 正在回答…');
@@ -476,14 +589,19 @@ async function ask(question, parentId, reuse) {
   const show = () => { node.a = node.raw.replace(/^\s*标题\s*[:：][^\n]*\n?/, ''); const now = Date.now(); if (now - last > 250) { last = now; updateBusy(node); } };
   let note = '';
   try {
-    const res = await SAMPLE(buildPrompt(path, node.t, node.r || []), {modelTier: $('tier').value, cache: false, signal: node.ctrl.signal, onText: ({text}) => { node.raw = text; show(); }});
-    node.raw = res.text || node.raw; if (res.truncated) note = '\n\n（回答被截断）';
+    const pk = await gatherImgs(path, node, files);
+    const opt = {modelTier: $('tier').value, cache: false, signal: node.ctrl.signal, onText: ({text}) => { node.raw = text; show(); }};
+    if (pk.blobs.length) opt.images = pk.blobs;
+    imgNums = pk.nums; let prompt; try { prompt = buildPrompt(path, node.t, node.r || [], pk.nums[node.id]); } finally { imgNums = null; }
+    if (files.length && !imIds.length) note = '\n\n（附带的图片已发给 Claude，但这个视图不能保存图片）';
+    const res = await SAMPLE(prompt, opt);
+    node.raw = res.text || node.raw; if (res.truncated) note += '\n\n（回答被截断）';
   } catch (e) {
     if (e && e.text) node.raw = e.text;
     note = node.stopped ? '\n\n（已停止生成）' : '\n\n（回答中断）';
     if (!node.raw.trim()) {
       delete live[node.id]; if (reuse) { /* keep old answer */ } if (cur === mapId) { ui.sel = reuse ? reuse.id : parentId || null; merge(); }
-      setStatus(node.stopped ? '已停止' : e && e.code === 'rate_limited' ? '请求太频繁，稍后再试' : e && e.code === 'not_granted' ? '没有获得向 Claude 提问的许可' : '回答失败：' + (e && e.message || '未知错误'));
+      setStatus(node.stopped ? '已停止' : e && e.code === 'rate_limited' ? '请求太频繁，稍后再试' : e && e.code === 'not_granted' ? '没有获得向 Claude 提问的许可' : e && e.code === 'image_rejected' ? '图片太大或格式不支持，换一张再试' : e && e.code === 'images_unavailable' ? '这个视图不能发送图片' : '回答失败：' + (e && e.message || '未知错误'));
       return;
     }
   }
@@ -504,7 +622,7 @@ async function ask(question, parentId, reuse) {
 function updateBusy(node) {
   if (node.map !== cur) return;
   const d = $('world').querySelector(`.node[data-id="${CSS.escape(node.id)}"] .b`); if (d) d.textContent = plain(node.a);
-  if (ui.sel === node.id && !editing) { const m = $('detail').querySelector('.md'); if (m) m.innerHTML = md(node.a); }
+  if (ui.sel === node.id && !editing) { const m = $('detail').querySelector('.md'); if (m) { m.innerHTML = md(node.a); if (!node.busy) drawMermaid(m); } }
 }
 
 /* ---------- delete / move / undo ---------- */
@@ -542,6 +660,15 @@ $('dlgOk').addEventListener('click', () => closeDlg(true));
 $('dlgNo').addEventListener('click', () => closeDlg(false));
 $('dlgIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) closeDlg(true); });
 function setStatus(t) { $('status').textContent = t; }
+function reconnectDone() { reconnecting = false; $('bRc').classList.remove('spin'); $('bRc').disabled = false; }
+function reconnect() {
+  if (!DB) { setStatus(window.claude ? '这个视图没有存储权限，刷新页面试试' : '本地模式，不需要连接'); return; }
+  reconnecting = true; $('bRc').classList.add('spin'); $('bRc').disabled = true;
+  setConn('', '正在重新连接'); setStatus('正在重新连接…');
+  watchMaps();
+  if (cur && cur !== draft) subscribe(cur);
+}
+$('bRc').addEventListener('click', reconnect);
 function setConn(s, t) { const c = $('conn'); c.className = 'conn' + (s ? ' ' + s : ''); c.title = t || ''; }
 const connOk = () => DB ? (SAMPLE ? setConn('on', '在线：已连接存储和 Claude') : setConn('warn', '只读：不能向 Claude 提问')) : setConn('', '本地模式：只保存在本浏览器');
 
@@ -697,6 +824,7 @@ $('bCopy').addEventListener('click', async () => {
   const w = (n, d) => {
     out += '\n' + '#'.repeat(Math.min(d + 2, 6)) + ' ' + (n.k === 'o' ? '方案' : n.p ? '追问' : '主题') + '：' + title(n) + '\n\n';
     if (n.k === 'q' && n.t !== title(n)) out += '> 问题：' + n.t.replace(/\n/g, '\n> ') + '\n\n';
+    if (n.im && n.im.length) out += `> 附图 ${n.im.length} 张（在 SnapDAG 里查看）\n\n`;
     if (n.r && n.r.length) out += '> 附加知识：' + n.r.map(r => byId(r) ? title(byId(r)) : '（已删除）').join('、') + '\n\n';
     if (n.a) out += n.a.replace(/^(#{1,6})\s/gm, (m, h) => '#'.repeat(Math.min(h.length + d + 1, 6)) + ' ') + '\n';
     kids(n.id).forEach(c => w(c, d + 1));
@@ -747,8 +875,10 @@ render();
 setStatus('正在连接…');
 (async () => {
   if (!window.claude || !window.claude.use) { connOk(); setStatus('本地模式：内容只保存在本浏览器，不能提问'); $('bAsk').disabled = true; watchMaps(); return; }
-  const [db, s, dl] = await Promise.all(['db', 'sample', 'downloads'].map(k => window.claude.use(k).catch(() => null)));
-  DB = db; SAMPLE = s; DL = dl;
+  const [db, s, dl, as] = await Promise.all(['db', 'sample', 'downloads', 'assets'].map(k => window.claude.use(k).catch(() => null)));
+  DB = db; SAMPLE = s; DL = dl; ASSETS = as;
+  if (SAMPLE && SAMPLE.limits) { try { const L = await SAMPLE.limits(); IMGLIM = L && L.images && L.images.maxCount ? L.images : null; } catch (e) { IMGLIM = null; } }
+  if (IMGLIM) { $('bImg').hidden = false; if (IMGLIM.mediaTypes) $('fImg').accept = IMGLIM.mediaTypes.join(','); }
   if (!SAMPLE) { $('bAsk').disabled = true; }
   connOk();
   setStatus(DB ? (SAMPLE ? '已连接' : '只读：这个视图不能向 Claude 提问') : '本地模式：内容只保存在本浏览器');

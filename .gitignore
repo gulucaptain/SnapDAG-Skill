@@ -1,0 +1,27 @@
+# System files
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Dependencies and logs
+node_modules/
+*.log
+npm-debug.log*
+
+# Environment and secrets
+.env
+.env.*
+
+# Codex edition: local install output and personal data
+codex/.plugin-package/
+codex/.agents/
+codex/data/
+codex/backups/
+codex/test-runtime/

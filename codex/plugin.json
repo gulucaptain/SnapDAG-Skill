@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "snapdag-codex",
+  "version": "0.2.0",
+  "description": "SnapDAG 思维导图：沿分支追问，由已登录的 Codex 回答并自动保存",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "SnapDAG",
+        "shortDescription": "思维导图式分支追问，自动保存",
+        "developerName": "SnapDAG contributors",
+        "category": "Productivity",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "brandColor": "#e0393e",
+        "defaultPrompt": [
+          "打开 SnapDAG",
+          "用 SnapDAG 整理这段对话"
+        ]
+      }
+    }
+  }
+}
