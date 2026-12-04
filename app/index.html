@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SnapDAG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Sora:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 研究笔记本，安静、清楚，内容优先
+   IDEA: 一张会长大的思维导图，回答长在被追问的节点旁边
+   PICTURE: 导图本身就是画面，占满左侧画布
+   COLOUR and TYPE: 墨色正文 + 手绘红圈的红作为唯一强调色；Noto Sans SC
+   LAYOUT: 左侧可拖动缩放的画布，右侧节点详情与提问框；窄屏改为上下 */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbfa,#121417);--panel:light-dark(#ffffff,#1a1d22);--ink:light-dark(#1b2430,#e8eaee);--mute:light-dark(#5d6672,#9aa3ae);--line:light-dark(#d9dce1,#2e333b);--red:light-dark(#e0393e,#ff6b6f);--redsoft:light-dark(#fdecec,#3a1f21);--dot:light-dark(#e3e5e8,#24282e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans SC",system-ui,-apple-system,"PingFang SC",sans-serif;overflow:hidden}
+button,select,textarea,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-rows:auto 1fr;height:100%}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.top h1{font-size:17px;margin:0 8px 0 0;font-weight:700;display:flex;align-items:center;gap:8px}
+.top h1{font-family:"Sora","Noto Sans SC",sans-serif;font-size:19px;letter-spacing:-.01em}.top h1 svg{width:30px;height:30px;flex:none}.top h1 b{color:light-dark(#e0393e,#ff6b6f);font-weight:500}
+.brand{display:flex;flex-direction:column;justify-content:center;line-height:1.05}.brand small{font:400 11px/1.35 "Noto Sans SC",system-ui,sans-serif;color:var(--mute);letter-spacing:.04em;margin-top:3px}
+@media(max-width:980px){.brand small{display:none}}
+.top h1 svg{border-radius:7px;box-shadow:0 0 0 1px light-dark(transparent,#3a404a)}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;min-height:36px;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.btn.primary{background:var(--red);border-color:var(--red);color:var(--onacc,#fff);font-weight:500}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.status{margin-left:auto;font-size:13px;color:var(--mute)}
+.conn{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none;margin-left:auto;margin-right:-4px;transition:background .2s}.conn+.status{margin-left:0}
+.conn.on{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.2)}.conn.warn{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.2)}
+.popwrap{position:relative}
+.pop{position:absolute;top:calc(100% + 8px);left:0;z-index:20;width:290px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:14px;display:grid;gap:8px}
+.pop[hidden]{display:none}
+.pl{font-size:12px;color:var(--mute)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;padding:8px 4px;min-height:40px;font-size:13px;cursor:pointer;color:var(--ink)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--redsoft);color:var(--red);font-weight:500}
+.sw{display:flex;flex-wrap:wrap;gap:10px;padding:2px}
+.sw button{width:32px;height:32px;border-radius:50%;border:3px solid var(--panel);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.sw button[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}
+@media(max-width:600px){.pop{position:fixed;left:12px;right:12px;top:110px;width:auto}}
+:root[data-look=light]{color-scheme:light!important}:root[data-look=dark]{color-scheme:dark!important}
+.hintx{display:inline-flex;align-items:center;gap:2px;font-size:12px;color:var(--mute);border:1px dashed var(--line);border-radius:999px;padding:0 2px 0 10px;white-space:nowrap}.hintx button{border:0;background:none;color:var(--mute);cursor:pointer;min-width:24px;min-height:24px;font-size:14px;padding:0}
+@media(max-width:600px){.hintx{display:none}#bZin,#bZout{display:none}}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 8px var(--sidew,400px);min-height:0}
+.resizer{cursor:col-resize;position:relative;touch-action:none;background:var(--panel)}.resizer::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:1px;background:var(--line)}
+.resizer:hover::after,.resizer.on::after,.resizer:focus-visible::after{left:2px;width:4px;border-radius:2px;background:var(--red)}.resizer:focus-visible{outline:none}
+@media(max-width:760px){.main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,48%)}.resizer{display:none}}
+</style>
+<style>
+.mapbtn{max-width:240px;display:inline-flex;align-items:center;gap:6px;font-weight:500}
+.mapbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.maplist{max-height:320px;overflow:auto;display:grid;gap:2px;margin:0 -6px}
+.maplist button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;border:0;background:none;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--ink);font-size:14px;min-height:40px}
+.maplist button:hover{background:var(--bg)}
+.maplist button[aria-current=true]{background:var(--redsoft);color:var(--red);font-weight:500}
+.maplist small{color:var(--mute);font-size:11px;white-space:nowrap}
+.maplist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.poprow{display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.poprow .btn{font-size:13px;min-height:32px;padding:4px 10px}
+.pop.wide{width:320px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 14px;display:flex;align-items:center;gap:10px;font-size:14px;z-index:30;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.toast[hidden]{display:none}
+.toast{max-width:calc(100vw - 24px)}.toast button{white-space:nowrap;flex:none;border:0;background:none;color:var(--bg);font-weight:700;text-decoration:underline;cursor:pointer;min-height:32px;padding:0 6px}
+</style>
+<div class="app">
+  <header class="top">
+    <h1><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="6" y="6" width="88" height="88" rx="22" fill="#151a22"></rect><path d="M26 34 C40 34 42 50 54 51" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"></path><path d="M26 68 C40 68 42 52 54 51" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"></path><circle cx="26" cy="34" r="5.5" fill="#fff"></circle><circle cx="26" cy="68" r="5.5" fill="#fff"></circle><circle cx="61" cy="51" r="8" fill="#e0393e"></circle><g stroke="#e0393e" stroke-width="4" stroke-linecap="round"><path d="M75 51h6"></path><path d="M72 40l4-5"></path><path d="M72 62l4 5"></path></g></svg><span class="brand"><span>Snap<b>DAG</b></span><small>把对话变成可追问的思维导图</small></span></h1>
+    <span class="popwrap"><button class="btn mapbtn" id="bMap" type="button" aria-haspopup="dialog" aria-expanded="false" title="切换、新建或管理导图"><span id="mapName">导图</span>▾</button><div class="pop wide" id="mapPop" role="dialog" aria-label="导图列表" hidden><div class="pl">我的导图</div><div class="maplist" id="mapList"></div><div class="poprow"><button class="btn" type="button" id="mNew">＋ 新建导图</button><button class="btn" type="button" id="mRen">重命名</button><button class="btn" type="button" id="mDel">删除当前导图</button></div></div></span>
+    <button class="btn" id="bZin" type="button" aria-label="放大">＋</button>
+    <button class="btn" id="bZout" type="button" aria-label="缩小">－</button>
+    <button class="btn" id="bCopy" type="button">下载 Markdown</button>
+    <span class="popwrap"><button class="btn" id="bCustom" type="button" aria-haspopup="dialog" aria-expanded="false">自定义</button><div class="pop" id="pop" role="dialog" aria-label="自定义外观" hidden><div class="pl">外观</div><div class="seg" id="segTheme"><button type="button" data-th="light">白底黑字</button><button type="button" data-th="dark">黑底白字</button><button type="button" data-th="auto">跟随系统</button></div><div class="pl">主题色</div><div class="sw" id="sw"></div></div></span>
+    <button class="btn" id="bRef" type="button" aria-pressed="false" title="手机和平板用：开启后，点击节点即可把它作为附加知识加入或移除">触屏多选</button>
+    <span class="conn" id="conn" aria-hidden="true"></span><span class="status" id="status">正在连接…</span>
+    <span class="hintx" id="hx" title="点 Claude 面板右上角的 ⤢ 按钮，可隐藏对话、展开为整窗">⤢ 右上角可展开<button type="button" aria-label="不再提示">×</button></span>
+  </header>
+  <div class="main">
+<style>
+.canvas{position:relative;overflow:hidden;cursor:grab;background-color:var(--bg);background-image:radial-gradient(var(--dot) 1.2px,transparent 1.2px);background-size:22px 22px;touch-action:none}
+.canvas.drag{cursor:grabbing}
+.canvas,.canvas *{-webkit-user-select:none;user-select:none}
+.canvas .find,.canvas .find *{-webkit-user-select:text;user-select:text}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+.world svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.world path{fill:none;stroke:var(--line);stroke-width:2}
+.world path.on{stroke:var(--red);stroke-width:2.5}
+.world path.refl{stroke:var(--red);stroke-dasharray:5 5;stroke-width:1.5;opacity:.75}
+.node{position:absolute;width:260px;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;box-shadow:0 1px 0 rgba(0,0,0,.04);transition:opacity .15s}
+.node:hover{border-color:var(--mute)}
+.node.opt{border-radius:999px/40px;border-color:var(--red);border-width:2px}
+.node.sel{box-shadow:0 0 0 3px var(--redsoft);border-color:var(--red)}
+.node.path{border-color:var(--red)}
+.node.ref{border-style:dashed;border-color:var(--red);box-shadow:0 0 0 3px var(--redsoft)}
+.node.ref::after{content:"知识";position:absolute;top:-10px;left:12px;background:var(--red);color:var(--onacc,#fff);font-size:11px;border-radius:6px;padding:0 6px;line-height:18px}
+.node.dragging{opacity:.85;z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.2);cursor:grabbing;pointer-events:none}
+.node.drop{outline:3px dashed var(--red);outline-offset:3px}
+.node.dim{opacity:.28}.node.hit{box-shadow:0 0 0 3px var(--red)}
+.node .t{font-weight:700;font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;padding-right:16px}
+.node .b{font-size:13px;color:var(--mute);margin-top:4px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.node .k{font-size:11px;color:var(--red);margin-bottom:2px}
+.node .del{position:absolute;right:6px;top:5px;width:24px;height:24px;border:0;border-radius:6px;background:none;color:var(--mute);font-size:16px;line-height:24px;padding:0;cursor:pointer;opacity:0}
+.node:hover .del,.node.sel .del,.node .del:focus-visible{opacity:1}.node .del:hover{background:var(--redsoft);color:var(--red)}
+.node .tg{position:absolute;right:-13px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);background:var(--panel);font-size:12px;line-height:20px;text-align:center;color:var(--mute);cursor:pointer;padding:0}
+.node.busy .b::after{content:" ▍";color:var(--red)}
+.refs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}.refs:empty{display:none}
+.chip{border:1px dashed var(--red);border-radius:999px;padding:0 2px 0 10px;display:inline-flex;align-items:center;gap:2px}
+.chip button{border:0;background:none;cursor:pointer;color:var(--mute);min-width:28px;min-height:28px}
+.btn.on{background:var(--redsoft);border-color:var(--red);color:var(--red)}
+#bRef,.touch{display:none}@media (pointer:coarse){#bRef{display:inline-block}.touch{display:inline}.kb{display:none}}
+.find{position:absolute;left:12px;top:12px;z-index:4;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 10px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.find input{border:0;background:none;outline:none;width:150px;font-size:14px;min-height:30px}
+.find small{font-size:12px;color:var(--mute);white-space:nowrap}
+.blank[hidden]{display:none}.blank{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:var(--mute);font-size:14px;text-align:center;padding:24px}
+</style>
+    <section class="canvas" id="canvas" aria-label="思维导图画布">
+      <div class="find" id="find"><span aria-hidden="true">⌕</span><input id="findIn" type="search" placeholder="搜索节点" aria-label="搜索节点"><small id="findN"></small></div>
+      <div class="blank" id="blank" hidden></div>
+      <div class="world" id="world"><svg id="edges" width="1" height="1"></svg></div>
+    </section>
+<style>
+.side{background:var(--panel);display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0}
+@media(max-width:760px){.side{border-top:1px solid var(--line)}}
+.crumb{padding:12px 16px 8px;font-size:12px;color:var(--mute);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 6px}
+.crumb b{color:var(--ink);font-weight:500}
+.detail{overflow:auto;padding:14px 16px}
+.detail h2{font-size:18px;line-height:1.35;margin:0 0 10px;text-wrap:balance}
+.md p{margin:0 0 10px}.md ul,.md ol{margin:0 0 10px;padding-left:20px}.md li{margin:2px 0}
+.md h3,.md h4{font-size:15px;margin:14px 0 6px}
+.md code{background:var(--redsoft);padding:1px 5px;border-radius:4px;font-size:13px;overflow-wrap:anywhere}
+.md pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;font-size:13px}
+.md pre code{background:none;padding:0}
+.empty{color:var(--mute);font-size:14px}
+.empty ol{padding-left:20px;margin:8px 0}
+.md .tw{overflow-x:auto;margin:0 0 10px}.md table{border-collapse:collapse;font-size:13px;min-width:100%}.md th,.md td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}.md th{background:var(--bg);font-weight:500}
+.qbox{border-left:3px solid var(--red);background:var(--redsoft);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 12px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
+.qbox summary{cursor:pointer;color:var(--red);font-size:13px;white-space:normal}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.acts .btn{font-size:13px;min-height:32px;padding:4px 10px}
+.edit{display:grid;gap:8px}
+.edit label{font-size:12px;color:var(--mute)}
+.edit input,.edit textarea{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);font-size:15px}
+.edit textarea{min-height:90px;resize:vertical}.edit textarea.big{min-height:220px}
+.ask{border-top:1px solid var(--line);padding:12px 16px;display:grid;gap:8px}
+.ask textarea{width:100%;min-height:76px;max-height:200px;resize:vertical;border:1.5px solid var(--line);border-radius:10px;padding:10px;font-size:16px;background:var(--bg)}
+.ask .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ask select{border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px;background:var(--panel);font-size:14px}
+.ask .hint{font-size:12px;color:var(--mute);flex:1 1 140px}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;padding:16px;z-index:40}
+.dlg.on{display:flex}
+.dlg>div{background:var(--panel);border-radius:14px;padding:18px;max-width:420px;width:100%}
+.dlg p{margin:0 0 14px}
+.dlg input{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);font-size:16px;margin:0 0 14px}
+</style>
+    <div class="resizer" id="rsz" role="separator" aria-orientation="vertical" aria-label="拖动调整右侧面板宽度，双击恢复默认" title="拖动调整宽度，双击恢复默认" tabindex="0"></div>
+    <aside class="side">
+      <nav class="crumb" id="crumb" aria-label="上下文路径"></nav>
+      <div class="detail" id="detail"></div>
+      <form class="ask" id="askForm">
+        <label for="q" class="hint" style="flex:none">向主节点提问：主节点带完整路径；<span class="kb">按住 ⌘ 或 Ctrl 点击其他节点</span><span class="touch">打开“触屏多选”后点击其他节点</span>，可把它作为附加知识（只用该节点自身内容）</label>
+        <div class="refs" id="refs"></div>
+        <textarea id="q" placeholder="例如：这个方向的数据怎么构造？"></textarea>
+        <div class="row">
+          <select id="tier" aria-label="思考深度">
+            <option value="quick">快速</option>
+            <option value="default" selected>标准</option>
+            <option value="complex">深入</option>
+          </select>
+          <span class="hint" id="askHint">Enter 发送，Shift+Enter 换行</span>
+          <button class="btn" id="bChat" type="button" title="把这条路径的上下文和问题复制下来，粘贴到 Claude 对话里问（对话里可以联网搜索、读文件）">复制到对话</button>
+          <button class="btn primary" id="bAsk" type="submit">提问</button>
+        </div>
+      </form>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastBtn">撤销</button></div>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true"><div><p id="dlgMsg"></p><input id="dlgIn" hidden><div class="acts"><button class="btn primary" id="dlgOk" type="button">确定</button><button class="btn" id="dlgNo" type="button">取消</button></div></div></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const LS = {get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
+const newId = p => (p || 'n') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+let DB = null, SAMPLE = null, DL = null, started = false;
+let maps = {}, cur = null, draft = null, opened = false, pendingMap = null; const goneMaps = new Set();
+let dbn = {}, live = {}, N = [], BY = {}, KIDS = {};
+let ui = {sel: null, collapsed: []}, refs = [], refMode = false, editing = false, needFit = true, hits = null, hitIdx = -1;
+let view = {x: 40, y: 40, k: 1}, unsubNodes = null, nodeTimer = null;
+const want = (() => { const h = decodeURIComponent((location.hash || '').slice(1)); const [m, n] = h.split('/'); return {m: m || null, n: n || null}; })();
+
+/* ---------- store: db when available, otherwise this browser ---------- */
+const Q = {};
+const queue = (key, fn) => (Q[key] = (Q[key] || Promise.resolve()).catch(() => {}).then(fn));
+let LDB = LS.get('snapdag-local-db', {maps: {}, nodes: {}});
+const saveL = () => { LS.set('snapdag-local-db', LDB); if (!DB) { maps = {...LDB.maps}; renderMapList(); if (cur && cur !== draft) { dbn = {...(LDB.nodes[cur] || {})}; merge(); } } };
+const store = {
+  putNode: (m, id, d) => DB ? queue(m + '/' + id, () => DB.doc(`maps/${m}/nodes/${id}`).set(d)) : ((LDB.nodes[m] ||= {})[id] = d, saveL(), Promise.resolve()),
+  patchNode: (m, id, d) => DB ? queue(m + '/' + id, () => DB.doc(`maps/${m}/nodes/${id}`).update(d)) : (LDB.nodes[m] && LDB.nodes[m][id] && Object.assign(LDB.nodes[m][id], d), saveL(), Promise.resolve()),
+  delNode: (m, id) => DB ? queue(m + '/' + id, () => DB.doc(`maps/${m}/nodes/${id}`).delete()) : (LDB.nodes[m] && delete LDB.nodes[m][id], saveL(), Promise.resolve()),
+  putMap: (m, d) => DB ? queue(m, () => DB.doc('maps/' + m).set(d)) : (LDB.maps[m] = d, saveL(), Promise.resolve()),
+  patchMap: (m, d) => DB ? queue(m, () => DB.doc('maps/' + m).update(d)) : (LDB.maps[m] && Object.assign(LDB.maps[m], d), saveL(), Promise.resolve()),
+  delMap: (m) => DB ? queue(m, () => DB.doc('maps/' + m).delete()) : (delete LDB.maps[m], delete LDB.nodes[m], saveL(), Promise.resolve())
+};
+const failMsg = e => e && e.code === 'quota_exceeded' ? '存储已满，删掉一些旧导图后再试' : e && e.code === 'invalid_argument' ? '没有写入权限，或内容太大' : '保存失败：' + (e && e.message || '未知错误');
+const clean = n => { const o = {p: n.p || null, k: n.k, t: n.t || '', a: n.a || '', c: n.c || Date.now()}; if (n.s) o.s = n.s; if (n.r && n.r.length) o.r = n.r; return o; };
+
+/* ---------- maps ---------- */
+function watchMaps() {
+  if (!DB) { maps = {...LDB.maps}; afterMaps(); return; }
+  const t = setTimeout(() => { setConn('warn', '暂时连不上存储'); setStatus('暂时连不上存储，会自动重试'); }, 10000);
+  DB.collection('maps').onSnapshot(s => {
+    if (!s.metadata.fromCache) clearTimeout(t);
+    maps = {}; s.docs.forEach(d => { maps[d.id] = d.data(); }); afterMaps();
+  }, e => { clearTimeout(t); setStatus('读取导图列表失败：' + (e && e.message || e && e.code)); });
+}
+const mapOrder = () => Object.keys(maps).filter(id => !goneMaps.has(id)).sort((a, b) => (maps[b].updatedAt || 0) - (maps[a].updatedAt || 0));
+function afterMaps() {
+  renderMapList();
+  if (opened && cur && (cur === draft || cur === pendingMap || (maps[cur] && !goneMaps.has(cur)))) { $('mapName').textContent = mapTitle(); return; }
+  const ok = id => id && maps[id] && !goneMaps.has(id), last = LS.get('snapdag-cur', null);
+  const pick = ok(want.m) ? want.m : ok(last) ? last : mapOrder()[0];
+  if (pick) openMap(pick); else newMap();
+}
+const mapTitle = () => cur === draft ? '新导图' : (maps[cur] && maps[cur].title) || '未命名导图';
+function newMap() { draft = newId('m'); openMap(draft); setStatus('新导图：在右侧输入第一个问题'); setTimeout(() => $('q').focus(), 0); }
+function openMap(id) {
+  if (unsubNodes) { unsubNodes(); unsubNodes = null; }
+  if (draft && id !== draft) draft = null;
+  cur = id; opened = true; LS.set('snapdag-cur', id); dbn = {}; refs = []; hits = null; $('findIn').value = ''; editing = false; needFit = true;
+  ui = LS.get('snapdag-ui-' + id, {sel: null, collapsed: []}); if (want.m === id && want.n) { ui.sel = want.n; want.n = null; }
+  $('mapName').textContent = mapTitle(); renderMapList();
+  if (id === draft) { merge(); return; }
+  subscribe(id);
+}
+function subscribe(id) {
+  if (!DB) { dbn = {...(LDB.nodes[id] || {})}; merge(); return; }
+  setStatus('正在读取导图…');
+  let t = setTimeout(() => { setConn('warn', '暂时连不上存储'); setStatus(N.length ? '连不上存储，显示的可能不是最新内容' : '暂时连不上存储，会自动重试'); }, 10000);
+  unsubNodes = DB.collection(`maps/${id}/nodes`).onSnapshot(s => {
+    if (id !== cur) return;
+    if (!s.metadata.fromCache && t) { clearTimeout(t); t = null; connOk(); setStatus(SAMPLE ? '已连接' : '只读：这个视图不能向 Claude 提问'); }
+    dbn = {}; s.docs.forEach(d => { dbn[d.id] = d.data(); }); merge();
+  }, e => { if (t) clearTimeout(t); setConn('warn', '读取失败'); setStatus('读取导图失败：' + (e && e.message || e && e.code)); });
+}
+async function materializeDraft(q) {
+  const id = draft, now = Date.now(); draft = null; pendingMap = id;
+  try { await store.putMap(id, {title: q.slice(0, 24), createdAt: now, updatedAt: now, origin: 'page'}); } catch (e) { setStatus(failMsg(e)); }
+  setTimeout(() => { if (pendingMap === id) pendingMap = null; }, 15000);
+  if (cur === id && !unsubNodes) subscribe(id);
+}
+function renderMapList() {
+  const ids = (draft ? [draft] : []).concat(mapOrder());
+  const fmt = t => { if (!t) return ''; const d = new Date(t); return (d.getMonth() + 1) + '-' + String(d.getDate()).padStart(2, '0'); };
+  $('mapList').innerHTML = ids.map(id => `<button type="button" data-map="${esc(id)}" aria-current="${id === cur}"><span>${esc(id === draft ? '新导图（还没有内容）' : maps[id].title || '未命名导图')}</span><small>${id === draft ? '' : fmt(maps[id].updatedAt)}</small></button>`).join('') || '<p class="empty">还没有导图</p>';
+  $('mapName').textContent = mapTitle();
+}
+
+/* ---------- nodes ---------- */
+function merge() {
+  const m = {}; for (const [id, d] of Object.entries(dbn)) m[id] = {...d, id};
+  for (const n of Object.values(live)) if (n.map === cur) m[n.id] = n;
+  N = Object.values(m).sort((a, b) => (a.c || 0) - (b.c || 0)); BY = m; KIDS = {};
+  for (const n of N) (KIDS[n.p || ''] ||= []).push(n);
+  if (ui.sel && !BY[ui.sel]) ui.sel = null;
+  if (!ui.sel && N.length && !ui.draftRoot) ui.sel = (KIDS[''] || N)[0].id;
+  render();
+}
+const byId = id => BY[id];
+const kids = id => KIDS[id || ''] || [];
+const roots = () => kids('');
+const pathTo = id => { const out = []; let n = byId(id), g = 0; while (n && g++ < 500) { out.unshift(n); n = byId(n.p); } return out; };
+const isCollapsed = id => ui.collapsed.includes(id);
+const isDesc = (id, anc) => { let n = byId(id), g = 0; while (n && g++ < 500) { if (n.id === anc) return true; n = byId(n.p); } return false; };
+const subtree = id => { const out = [id]; for (let i = 0; i < out.length; i++) for (const c of kids(out[i])) out.push(c.id); return out; };
+const title = n => { if (n.s) return n.s; const t = String(n.t || ''); const first = (t.split('\n').find(l => l.trim()) || '').trim(); return first.length > 36 ? first.slice(0, 36) + '…' : (t.trim() !== first ? first + '…' : first); };
+const saveUi = () => { if (cur) LS.set('snapdag-ui-' + cur, {sel: ui.sel, collapsed: ui.collapsed}); try { history.replaceState(null, '', '#' + cur + (ui.sel ? '/' + ui.sel : '')); } catch (e) {} };
+function select(id) { ui.sel = id; ui.draftRoot = false; refs = []; editing = false; saveUi(); render(); }
+
+function md(src) {
+  const lines = String(src || '').split('\n'); let html = '', list = null, para = [], code = null, table = null;
+  const inline = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  const flushP = () => { if (para.length) { html += '<p>' + para.map(inline).join('<br>') + '</p>'; para = []; } };
+  const flushL = () => { if (list) { html += `<${list.t}>` + list.items.map(i => '<li>' + inline(i) + '</li>').join('') + `</${list.t}>`; list = null; } };
+  const flushT = () => { if (table) { const rows = table.filter(r => !/^\|?\s*:?-{2,}/.test(r.trim())).map(r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())); html += '<div class="tw"><table>' + rows.map((r, i) => '<tr>' + r.map(c => (i ? '<td>' : '<th>') + inline(c) + (i ? '</td>' : '</th>')).join('') + '</tr>').join('') + '</table></div>'; table = null; } };
+  for (const ln of lines) {
+    if (code !== null) { if (/^```/.test(ln)) { html += '<pre><code>' + esc(code.join('\n')) + '</code></pre>'; code = null; } else code.push(ln); continue; }
+    if (/^```/.test(ln)) { flushP(); flushL(); flushT(); code = []; continue; }
+    if (/^\s*\|/.test(ln)) { flushP(); flushL(); (table ||= []).push(ln); continue; } else flushT();
+    let m;
+    if ((m = ln.match(/^#{1,4}\s+(.*)/))) { flushP(); flushL(); html += '<h3>' + inline(m[1]) + '</h3>'; continue; }
+    if ((m = ln.match(/^\s*[-*]\s+(.*)/))) { flushP(); if (!list || list.t !== 'ul') { flushL(); list = {t: 'ul', items: []}; } list.items.push(m[1]); continue; }
+    if ((m = ln.match(/^\s*\d+[.)]\s+(.*)/))) { flushP(); if (!list || list.t !== 'ol') { flushL(); list = {t: 'ol', items: []}; } list.items.push(m[1]); continue; }
+    if (!ln.trim()) { flushP(); flushL(); continue; }
+    flushL(); para.push(ln);
+  }
+  if (code !== null) html += '<pre><code>' + esc(code.join('\n')) + '</code></pre>';
+  flushP(); flushL(); flushT(); return html;
+}
+const plain = a => String(a || '').replace(/^\s*([#>|]+|[-*]|\d+[.)])\s*/gm, '').replace(/[*`|]/g, '').replace(/-{3,}/g, '').slice(0, 220);
+
+/* ---------- layout & render ---------- */
+const W = 260, GX = 70, GY = 18;
+function render() {
+  if (dragN && dragN.on) return;
+  const world = $('world'), svg = $('edges');
+  world.querySelectorAll('.node').forEach(e => e.remove());
+  const onPath = new Set(pathTo(ui.sel).map(n => n.id));
+  const visible = [];
+  const walk = (n, d) => { visible.push(n); if (!isCollapsed(n.id)) kids(n.id).forEach(c => walk(c, d + 1)); };
+  roots().forEach(r => walk(r, 0));
+  const el = {};
+  for (const n of visible) {
+    const d = document.createElement('div');
+    d.className = 'node' + (n.k === 'o' ? ' opt' : '') + (n.id === ui.sel ? ' sel' : onPath.has(n.id) ? ' path' : '') + (n.busy ? ' busy' : '') + (refs.includes(n.id) ? ' ref' : '') + (hits ? (hits.includes(n.id) ? ' hit' : ' dim') : '');
+    d.dataset.id = n.id; d.tabIndex = 0; d.setAttribute('role', 'button');
+    d.innerHTML = `<div class="k">${n.k === 'o' ? '方案' : n.p ? '追问' : '主题'}</div><div class="t"></div><div class="b"></div>`;
+    d.querySelector('.t').textContent = title(n); d.querySelector('.b').textContent = n.busy && !n.a ? '正在思考…' : plain(n.a);
+    if (!n.busy) { const x = document.createElement('button'); x.className = 'del'; x.type = 'button'; x.dataset.del = n.id; x.textContent = '×'; x.title = '删除这个节点及其分支（可撤销）'; x.setAttribute('aria-label', '删除这个节点及其分支'); d.appendChild(x); }
+    const kc = kids(n.id).length;
+    if (kc) { const t = document.createElement('button'); t.className = 'tg'; t.type = 'button'; t.dataset.tg = n.id; t.textContent = isCollapsed(n.id) ? kc : '−'; t.setAttribute('aria-label', isCollapsed(n.id) ? '展开' : '折叠'); d.appendChild(t); }
+    world.appendChild(d); el[n.id] = d;
+  }
+  const h = {}; for (const n of visible) h[n.id] = el[n.id].offsetHeight;
+  const pos = {}; let cursor = 0;
+  const shiftSub = (id, dy) => { for (const c of (isCollapsed(id) ? [] : kids(id))) { if (pos[c.id]) pos[c.id].y += dy; shiftSub(c.id, dy); } };
+  const place = (n, d) => {
+    const cs = isCollapsed(n.id) ? [] : kids(n.id);
+    if (!cs.length) { pos[n.id] = {x: d * (W + GX), y: cursor}; cursor += h[n.id] + GY; return [pos[n.id].y, pos[n.id].y + h[n.id]]; }
+    const start = cursor; let top = Infinity, bot = -Infinity;
+    for (const c of cs) { const [a, b] = place(c, d + 1); top = Math.min(top, a); bot = Math.max(bot, b); }
+    let y = (top + bot) / 2 - h[n.id] / 2;
+    if (y < start) { const shift = start - y; shiftSub(n.id, shift); y = start; cursor += shift; }
+    pos[n.id] = {x: d * (W + GX), y}; cursor = Math.max(cursor, y + h[n.id] + GY);
+    return [Math.min(y, top), Math.max(y + h[n.id], bot)];
+  };
+  roots().forEach(r => { place(r, 0); cursor += GY * 2; });
+  let maxX = 0, maxY = 0, paths = '';
+  for (const n of visible) {
+    const p = pos[n.id]; el[n.id].style.left = p.x + 'px'; el[n.id].style.top = p.y + 'px';
+    maxX = Math.max(maxX, p.x + W); maxY = Math.max(maxY, p.y + h[n.id]);
+    if (n.p && pos[n.p]) { const a = pos[n.p], x1 = a.x + W, y1 = a.y + h[n.p] / 2, x2 = p.x, y2 = p.y + h[n.id] / 2, mx = (x1 + x2) / 2; paths += `<path class="${onPath.has(n.id) ? 'on' : ''}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`; }
+  }
+  for (const n of visible) for (const r of (n.r || [])) if (pos[r] && pos[n.id]) { const a = pos[r], b = pos[n.id], x1 = a.x + W / 2, y1 = a.y + h[r] / 2, x2 = b.x, y2 = b.y + h[n.id] / 2; paths += `<path class="refl" d="M${x1},${y1} Q${(x1 + x2) / 2},${Math.min(y1, y2) - 60} ${x2},${y2}"/>`; }
+  svg.setAttribute('width', maxX + 40); svg.setAttribute('height', maxY + 40); svg.innerHTML = paths;
+  world.dataset.w = maxX; world.dataset.h = maxY;
+  const bl = $('blank'); bl.hidden = N.length > 0; if (!N.length) bl.textContent = cur === draft || !DB && !SAMPLE ? '在右侧输入第一个问题，这张导图就从这里长出来' : '这张导图还是空的：在右侧输入第一个问题';
+  if (!editing) renderSide(); applyView();
+  if (needFit && N.length) { needFit = false; requestAnimationFrame(() => { fit(); if (ui.sel) focusNode(ui.sel); }); }
+}
+function applyView() { $('world').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`; }
+function fit() {
+  const c = $('canvas').getBoundingClientRect(), w = +$('world').dataset.w || 1, h = +$('world').dataset.h || 1;
+  view.k = Math.max(0.3, Math.min(1.1, (c.width - 60) / w, (c.height - 60) / h));
+  view.x = (c.width - w * view.k) / 2; view.y = Math.max(60, (c.height - h * view.k) / 2); applyView();
+}
+function focusNode(id) {
+  const n = $('world').querySelector(`.node[data-id="${CSS.escape(id)}"]`); if (!n) return;
+  const c = $('canvas').getBoundingClientRect();
+  const nx = n.offsetLeft * view.k + view.x, ny = n.offsetTop * view.k + view.y;
+  if (nx < 20 || ny < 56 || nx + W * view.k > c.width - 20 || ny + n.offsetHeight * view.k > c.height - 20) { view.x = c.width / 2 - (n.offsetLeft + W / 2) * view.k; view.y = c.height / 2 - (n.offsetTop + n.offsetHeight / 2) * view.k; applyView(); }
+}
+
+function renderSide() {
+  const p = pathTo(ui.sel), n = byId(ui.sel);
+  $('crumb').innerHTML = p.length ? '上下文：' + p.map((x, i) => (i === p.length - 1 ? '<b>' : '<span>') + esc(title(x).length > 14 ? title(x).slice(0, 14) + '…' : title(x)) + (i === p.length - 1 ? '</b>' : '</span>')).join(' › ') : '上下文：<b>新主题</b>';
+  $('refs').innerHTML = refs.length ? '<span>附加知识：</span>' + refs.map(id => { const x = byId(id); return x ? `<span class="chip">${esc(title(x).slice(0, 16))}<button type="button" data-unref="${esc(id)}" aria-label="移除这条附加知识">×</button></span>` : ''; }).join('') : '';
+  if (refs.length) $('crumb').insertAdjacentHTML('beforeend', `<span style="color:var(--red)">＋ 附加知识 ${refs.length} 个</span>`);
+  $('q').placeholder = n ? '例如：这个方向的数据怎么构造？' : '输入新主题的第一个问题';
+  updateHint();
+  if (!n) {
+    $('detail').innerHTML = N.length ? '<p class="empty">新主题：在下方输入问题，会在这张导图里新起一个根节点。点击画布上的节点可以回到已有分支。</p>'
+      : '<div class="empty"><p><b>开始一张导图的两种方式</b></p><ol><li>直接在下方输入问题，Claude 的回答会成为第一个节点；</li><li>在 Claude 对话里说“把这段对话载入 SnapDAG”，对话内容会按主题整理成导图出现在这里。</li></ol><p>之后点任意节点继续追问：只带这条路径的上下文。</p></div>';
+    return;
+  }
+  const label = n.k === 'o' ? '方案' : n.p ? '追问' : '主题';
+  $('detail').innerHTML = `<div class="k" style="color:var(--red);font-size:12px">${label}</div><h2></h2><div class="md">${n.busy && !n.a ? '<p class="empty">正在思考…</p>' : md(n.a)}</div>
+    <div class="acts">${n.busy ? '<button class="btn" type="button" id="aStop">停止生成</button>' : `<button class="btn" type="button" id="aEdit">编辑</button><button class="btn" type="button" id="aDel">${n.p ? '删除此分支' : '删除整个主题'}</button>${n.k === 'q' ? '<button class="btn" type="button" id="aRe">重新回答</button>' : ''}<button class="btn" type="button" id="aRoot">在此导图新建主题</button>`}</div>`;
+  $('detail').querySelector('h2').textContent = title(n);
+  if (n.k === 'q' && (n.p || n.s)) { const long = n.t.length > 120 || n.t.split('\n').length > 3; const qb = document.createElement(long ? 'details' : 'div'); qb.className = 'qbox'; if (long) { const sm = document.createElement('summary'); sm.textContent = '你的问题（点击展开全文）'; qb.appendChild(sm); qb.appendChild(document.createTextNode(n.t)); } else qb.textContent = '你的问题：' + n.t; $('detail').querySelector('h2').after(qb); }
+  if (n.r && n.r.length) { const rr = document.createElement('div'); rr.className = 'qbox'; rr.style.borderLeftStyle = 'dashed'; rr.textContent = '本回答参考的附加知识：' + n.r.map(id => byId(id) ? title(byId(id)) : '（已删除）').join('、'); ($('detail').querySelector('.qbox') || $('detail').querySelector('h2')).after(rr); }
+}
+function renderEdit() {
+  const n = byId(ui.sel); if (!n || n.busy) return; editing = true;
+  const isQ = n.k === 'q';
+  $('detail').innerHTML = `<form class="edit" id="editF"><div class="k" style="color:var(--red);font-size:12px">编辑节点</div>
+    <label for="eS">${isQ ? '节点名（导图上显示；留空则用问题开头）' : '方案名'}</label><input id="eS">
+    ${isQ ? '<label for="eT">问题</label><textarea id="eT"></textarea>' : ''}
+    <label for="eA">内容（Markdown）</label><textarea id="eA" class="big"></textarea>
+    <div class="acts"><button class="btn primary" type="submit">保存</button><button class="btn" type="button" id="eNo">取消</button></div></form>`;
+  $('eS').value = isQ ? (n.s || '') : n.t; if (isQ) $('eT').value = n.t; $('eA').value = n.a || ''; $('eS').focus();
+}
+
+/* ---------- context ---------- */
+const BUDGET = 24000, KEEP = 2;
+const fmtNode = (n, i, a) => n.k === 'o' ? `【第${i + 1}步·用户选中的方案】${n.t}\n${a}` : `【第${i + 1}步·${i === 0 ? '主题' : '追问'}】${n.t}\n【回答】\n${a}`;
+const brief = a => { const s = String(a || '').replace(/\n{2,}/g, '\n'); return s.length > 500 ? s.slice(0, 500) + '…（较远的上下文，已压缩）' : s; };
+function buildCtx(path) {
+  const parts = path.map((n, i) => fmtNode(n, i, n.a || ''));
+  let total = parts.reduce((s, x) => s + x.length, 0), comp = 0;
+  for (let j = 0; j < path.length - KEEP && total > BUDGET; j++) { const s = fmtNode(path[j], j, brief(path[j].a)); total -= parts[j].length - s.length; parts[j] = s; comp++; }
+  return {text: parts.join('\n\n'), total, comp};
+}
+function refTxt(path, rs) {
+  const ids = new Set(path.map(n => n.id));
+  const all = [...new Set([...path.flatMap(n => n.r || []), ...(rs || [])])].filter(id => !ids.has(id) && byId(id));
+  if (!all.length) return '';
+  return '【附加知识：用户从其他分支引用的节点，只含节点自身内容】\n' + all.map((id, i) => { const x = byId(id); return `〔引用${i + 1}〕${x.k === 'o' ? '方案' : '问答'}：${x.t}${x.a ? '\n' + brief(x.a) : ''}`; }).join('\n\n');
+}
+function updateHint() {
+  const path = pathTo(ui.sel), c = buildCtx(path), r = refTxt(path, refs).length, k = ((c.total + r) / 1000).toFixed(1);
+  $('askHint').textContent = (path.length ? `上下文约 ${k}k 字` + (c.comp ? `，较远 ${c.comp} 步已压缩` : '') : '新主题，没有上下文') + ' · Enter 发送';
+}
+function buildPrompt(path, question, rs) {
+  const c = buildCtx(path);
+  return `你是一位严谨的研究助理，正在和用户用“思维导图”的方式对话。下面是从根节点到当前节点的路径（主上下文），以及用户从其他分支引用的“附加知识”（如有）。只使用这些内容，其余分支不要提及。附加知识与路径内容冲突时，明确指出冲突，并优先采信用户的更正。
+
+${c.text || '（这是一个新主题，还没有之前的上下文。）'}
+
+${refTxt(path, rs)}
+
+【用户在当前节点下的新问题】
+${question}
+
+回答要求：
+- 用中文，Markdown，直接、具体、有依据，避免空话；不确定的地方明说。
+- 第一行固定写「标题：xxx」，用不超过 16 个字概括用户这个问题，作为思维导图的节点名；第二行起才是正文。
+- 篇幅与问题相称。
+- 如果回答包含 2–6 个彼此并列、值得分别深入的方案或方向：先写一段总述；然后每个方案单独成节，节标题行严格写成「### 方案：方案名」（方案名不超过 14 字），节内写这个方案的完整内容（想法、具体做法、数据或依据、风险等），不要只写一句摘要；所有方案之后如有总体建议，用「### 建议」开头另起一节。
+- 没有并列方案时，正常作答，不要使用「### 方案：」这种标题。`;
+}
+function splitAnswer(text) {
+  const lines = String(text || '').split('\n'); const rest = [], opts = []; let cur2 = null;
+  for (const ln of lines) {
+    const m = ln.match(/^#{2,4}\s*方案\s*[:：]\s*(.+?)\s*$/);
+    if (m) { cur2 = {title: m[1].replace(/\*\*/g, ''), lines: []}; opts.push(cur2); continue; }
+    if (cur2 && /^#{2,4}\s/.test(ln)) cur2 = null;
+    (cur2 ? cur2.lines : rest).push(ln);
+  }
+  if (opts.length < 2) return {body: String(text || '').trim(), opts: []};
+  return {body: rest.join('\n').trim() + '\n\n**分出的方案**：' + opts.map(o => o.title).join('、') + '（点击对应节点查看完整内容）', opts: opts.map(o => ({title: o.title, a: o.lines.join('\n').trim()}))};
+}
+
+/* ---------- asking ---------- */
+const MAXP = 3;
+async function ask(question, parentId, reuse) {
+  question = String(question || '').trim(); if (!question) return;
+  if (!SAMPLE) { showDlg('当前视图不能向 Claude 提问。请在 claude.ai 里打开 SnapDAG；也可以点“复制到对话”，把这条分支带到 Claude 对话里问。'); return; }
+  if (Object.values(live).filter(x => x.busy).length >= MAXP) { setStatus(`同时最多 ${MAXP} 个回答，等一个完成再问`); return; }
+  const mapId = cur;
+  if (mapId === draft) await materializeDraft(question);
+  if (parentId && !byId(parentId)) return;
+  const path = pathTo(parentId);
+  const rs = refs.filter(id => id !== parentId && byId(id) && !path.some(x => x.id === id));
+  let node;
+  if (reuse) {
+    for (const k of kids(reuse.id)) if (k.k === 'o') { for (const d of subtree(k.id)) store.delNode(mapId, d); }
+    node = {...clean(reuse), id: reuse.id, a: ''};
+  } else { node = {id: newId(), p: parentId || null, k: 'q', t: question, a: '', c: Date.now()}; if (rs.length) node.r = rs; }
+  Object.assign(node, {busy: true, map: mapId, ctrl: new AbortController(), raw: ''});
+  live[node.id] = node; refs = []; ui.sel = node.id; ui.draftRoot = false; ui.collapsed = ui.collapsed.filter(x => x !== parentId); saveUi(); editing = false;
+  merge(); focusNode(node.id); setStatus('Claude 正在回答…');
+  let last = 0;
+  const show = () => { node.a = node.raw.replace(/^\s*标题\s*[:：][^\n]*\n?/, ''); const now = Date.now(); if (now - last > 250) { last = now; updateBusy(node); } };
+  let note = '';
+  try {
+    const res = await SAMPLE(buildPrompt(path, node.t, node.r || []), {modelTier: $('tier').value, cache: false, signal: node.ctrl.signal, onText: ({text}) => { node.raw = text; show(); }});
+    node.raw = res.text || node.raw; if (res.truncated) note = '\n\n（回答被截断）';
+  } catch (e) {
+    if (e && e.text) node.raw = e.text;
+    note = node.stopped ? '\n\n（已停止生成）' : '\n\n（回答中断）';
+    if (!node.raw.trim()) {
+      delete live[node.id]; if (reuse) { /* keep old answer */ } if (cur === mapId) { ui.sel = reuse ? reuse.id : parentId || null; merge(); }
+      setStatus(node.stopped ? '已停止' : e && e.code === 'rate_limited' ? '请求太频繁，稍后再试' : e && e.code === 'not_granted' ? '没有获得向 Claude 提问的许可' : '回答失败：' + (e && e.message || '未知错误'));
+      return;
+    }
+  }
+  let full = node.raw; const tm = full.match(/^\s*标题\s*[:：]\s*(.+)\n/);
+  if (tm) { node.s = tm[1].replace(/[*#]/g, '').trim().slice(0, 30); full = full.slice(tm[0].length); }
+  const {body, opts} = splitAnswer(full);
+  node.a = body + note; node.busy = false;
+  const t0 = Date.now(), docs = [[node.id, clean(node)]];
+  opts.forEach((o, i) => docs.push([newId(), {p: node.id, k: 'o', t: String(o.title).slice(0, 40), a: String(o.a || ''), c: t0 + i}]));
+  const jobs = docs.map(([i, d]) => store.putNode(mapId, i, d));
+  if (cur === mapId && DB) for (const [i, d] of docs) dbn[i] = d;
+  const mp = {updatedAt: t0}; if (!node.p && maps[mapId] && (!maps[mapId].title || maps[mapId].title === node.t.slice(0, 24)) && node.s && roots().length <= 1) mp.title = node.s;
+  jobs.push(store.patchMap(mapId, mp));
+  try { await Promise.all(jobs); delete live[node.id]; setStatus(note.includes('停止') ? '已停止，保留了已生成的部分' : '已保存'); }
+  catch (e) { setStatus(failMsg(e) + '（回答还在页面上，刷新前请先下载 Markdown）'); }
+  if (cur === mapId) { merge(); requestAnimationFrame(() => { if (N.length <= 8) fit(); else focusNode(node.id); }); }
+}
+function updateBusy(node) {
+  if (node.map !== cur) return;
+  const d = $('world').querySelector(`.node[data-id="${CSS.escape(node.id)}"] .b`); if (d) d.textContent = plain(node.a);
+  if (ui.sel === node.id && !editing) { const m = $('detail').querySelector('.md'); if (m) m.innerHTML = md(node.a); }
+}
+
+/* ---------- delete / move / undo ---------- */
+let toastT = null, toastFn = null;
+function toast(msg, fn) { $('toastMsg').textContent = msg; toastFn = fn || null; $('toastBtn').hidden = !fn; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; toastFn = null; }, 9000); }
+$('toastBtn').addEventListener('click', () => { const f = toastFn; toastFn = null; $('toast').hidden = true; if (f) f(); });
+function delNode(id) {
+  const n = byId(id); if (!n) return; const ids = subtree(id);
+  if (ids.some(i => byId(i).busy)) { setStatus('这个分支里还有正在生成的回答，先停止它'); return; }
+  const m = cur, saved = ids.map(i => [i, clean(byId(i))]);
+  for (const [i] of saved) store.delNode(m, i).catch(e => setStatus(failMsg(e)));
+  refs = refs.filter(r => !ids.includes(r));
+  if (ids.includes(ui.sel)) { ui.sel = n.p || null; if (!ui.sel) ui.draftRoot = false; saveUi(); }
+  if (!DB) merge();
+  toast(`已删除“${title(n).slice(0, 18)}”${ids.length > 1 ? `及其下 ${ids.length - 1} 个节点` : ''}`, () => { for (const [i, d] of saved) store.putNode(m, i, d).catch(e => setStatus(failMsg(e))); if (m === cur) { ui.sel = id; saveUi(); } setStatus('已恢复'); });
+}
+function moveNode(id, np) {
+  const n = byId(id); if (!n || n.busy || (n.p || null) === (np || null)) return;
+  if (np && isDesc(np, id)) { setStatus('不能移到它自己的分支里'); return; }
+  const m = cur, old = n.p || null;
+  store.patchNode(m, id, {p: np || null}).catch(e => setStatus(failMsg(e)));
+  if (np) ui.collapsed = ui.collapsed.filter(x => x !== np); saveUi();
+  toast(np ? `已把“${title(n).slice(0, 14)}”移到“${title(byId(np)).slice(0, 14)}”下` : `已把“${title(n).slice(0, 14)}”变成独立主题`, () => store.patchNode(m, id, {p: old}).catch(e => setStatus(failMsg(e))));
+}
+
+/* ---------- dialog ---------- */
+let dlgCb = null;
+function showDlg(msg, opt) {
+  opt = opt || {}; $('dlgMsg').textContent = msg; $('dlgNo').style.display = opt.confirm || opt.input != null ? '' : 'none';
+  const inp = $('dlgIn'); inp.hidden = opt.input == null; if (opt.input != null) inp.value = opt.input;
+  $('dlgOk').textContent = opt.ok || '确定'; dlgCb = opt.cb || null; $('dlg').classList.add('on'); (opt.input != null ? inp : $('dlgOk')).focus();
+}
+const closeDlg = ok => { $('dlg').classList.remove('on'); const c = dlgCb; dlgCb = null; if (ok && c) c($('dlgIn').value); };
+$('dlgOk').addEventListener('click', () => closeDlg(true));
+$('dlgNo').addEventListener('click', () => closeDlg(false));
+$('dlgIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) closeDlg(true); });
+function setStatus(t) { $('status').textContent = t; }
+function setConn(s, t) { const c = $('conn'); c.className = 'conn' + (s ? ' ' + s : ''); c.title = t || ''; }
+const connOk = () => DB ? (SAMPLE ? setConn('on', '在线：已连接存储和 Claude') : setConn('warn', '只读：不能向 Claude 提问')) : setConn('', '本地模式：只保存在本浏览器');
+
+/* ---------- canvas: pan, zoom, node drag ---------- */
+const canvas = $('canvas'), world = $('world'); let pan = null, dragN = null, swallow = false;
+canvas.addEventListener('pointerdown', e => {
+  if (e.target.closest('.find') || e.target.closest('button')) return;
+  const onNode = e.target.closest('.node');
+  if (onNode && e.pointerType !== 'touch') return;
+  if (!onNode) { e.preventDefault(); try { window.getSelection().removeAllRanges(); } catch (er) {} }
+  pan = {x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, id: e.pointerId}; canvas.classList.add('drag');
+});
+world.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.node'); if (!el || e.target.closest('button') || (e.button && e.button !== 0)) return;
+  const n = byId(el.dataset.id); if (!n || n.busy) return;
+  if (e.pointerType !== 'touch') { e.preventDefault(); try { window.getSelection().removeAllRanges(); } catch (er) {} }
+  dragN = {id: n.id, el, x: e.clientX, y: e.clientY, ox: el.offsetLeft, oy: el.offsetTop, on: false, touch: e.pointerType === 'touch', pid: e.pointerId, target: undefined};
+  if (dragN.touch) { clearTimeout(nodeTimer); nodeTimer = setTimeout(() => { if (dragN && !dragN.on && !dragN.moved) startDrag(); }, 420); }
+});
+function startDrag() { dragN.on = true; pan = null; dragN.el.classList.add('dragging'); setStatus('拖到另一个节点上松开即可移动；拖到空白处变成独立主题'); if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) {} }
+window.addEventListener('pointermove', e => {
+  if (dragN && e.pointerId === dragN.pid) {
+    const dx = e.clientX - dragN.x, dy = e.clientY - dragN.y, far = Math.hypot(dx, dy) > 6;
+    if (!dragN.on) { if (far) { if (dragN.touch) { dragN.moved = true; clearTimeout(nodeTimer); dragN = null; } else startDrag(); } }
+    if (dragN && dragN.on) {
+      dragN.el.style.left = dragN.ox + dx / view.k + 'px'; dragN.el.style.top = dragN.oy + dy / view.k + 'px';
+      const t = document.elementFromPoint(e.clientX, e.clientY), tn = t && t.closest('.node'), tid = tn && tn.dataset.id;
+      const ok = tid && tid !== dragN.id && !isDesc(tid, dragN.id) ? tid : (t && t.closest('#canvas') && !tn ? null : undefined);
+      world.querySelectorAll('.node.drop').forEach(x => x.classList.remove('drop')); if (ok) tn.classList.add('drop');
+      dragN.target = ok; return;
+    }
+  }
+  if (pan && e.pointerId === pan.id) { view.x = pan.vx + e.clientX - pan.x; view.y = pan.vy + e.clientY - pan.y; applyView(); }
+});
+const endPtr = e => {
+  clearTimeout(nodeTimer);
+  if (dragN && e.pointerId === dragN.pid) {
+    const d = dragN; dragN = null;
+    if (d.on) { swallow = true; setTimeout(() => { swallow = false; }, 50); const n = byId(d.id); if (d.target !== undefined && n && (d.target || null) !== (n.p || null)) moveNode(d.id, d.target); else setStatus(''); render(); }
+  }
+  if (pan && e.pointerId === pan.id) { if (Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 8) { swallow = true; setTimeout(() => { swallow = false; }, 50); } pan = null; canvas.classList.remove('drag'); }
+};
+window.addEventListener('pointerup', endPtr); window.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (e.ctrlKey || e.metaKey) { const r = canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, k2 = Math.min(2, Math.max(0.25, view.k * Math.exp(-e.deltaY * 0.01))); view.x = px - (px - view.x) * k2 / view.k; view.y = py - (py - view.y) * k2 / view.k; view.k = k2; }
+  else { view.x -= e.deltaX; view.y -= e.deltaY; }
+  applyView();
+}, {passive: false});
+const zoom = f => { const r = canvas.getBoundingClientRect(), px = r.width / 2, py = r.height / 2, k2 = Math.min(2, Math.max(0.25, view.k * f)); view.x = px - (px - view.x) * k2 / view.k; view.y = py - (py - view.y) * k2 / view.k; view.k = k2; applyView(); };
+$('bZin').addEventListener('click', () => zoom(1.2)); $('bZout').addEventListener('click', () => zoom(1 / 1.2));
+canvas.addEventListener('dblclick', e => { if (!e.target.closest('.node') && !e.target.closest('.find')) fit(); });
+world.addEventListener('click', e => {
+  if (swallow) return;
+  const dx = e.target.closest('[data-del]'); if (dx) { e.stopPropagation(); delNode(dx.dataset.del); return; }
+  const tg = e.target.closest('[data-tg]');
+  if (tg) { e.stopPropagation(); const id = tg.dataset.tg; ui.collapsed = isCollapsed(id) ? ui.collapsed.filter(x => x !== id) : [...ui.collapsed, id]; saveUi(); render(); return; }
+  const nd = e.target.closest('.node'); if (!nd) return; const id = nd.dataset.id;
+  if (e.metaKey || e.ctrlKey || refMode) { if (id !== ui.sel) { refs = refs.includes(id) ? refs.filter(x => x !== id) : [...refs, id]; render(); } return; }
+  select(id); if (matchMedia('(pointer:fine)').matches) $('q').focus({preventScroll: true});
+});
+world.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('node')) { e.preventDefault(); select(e.target.dataset.id); $('q').focus(); } });
+
+/* ---------- search ---------- */
+function runFind() {
+  const q = $('findIn').value.trim().toLowerCase();
+  if (!q) { hits = null; hitIdx = -1; $('findN').textContent = ''; render(); return; }
+  hits = N.filter(n => [n.t, n.s, n.a].some(x => String(x || '').toLowerCase().includes(q))).map(n => n.id); hitIdx = -1;
+  for (const id of hits) for (const a of pathTo(id).slice(0, -1)) ui.collapsed = ui.collapsed.filter(x => x !== a.id);
+  $('findN').textContent = hits.length ? hits.length + ' 个' : '无结果'; render();
+}
+$('findIn').addEventListener('input', runFind);
+$('findIn').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { $('findIn').value = ''; runFind(); $('findIn').blur(); }
+  if (e.key === 'Enter' && hits && hits.length) { e.preventDefault(); hitIdx = (hitIdx + 1) % hits.length; ui.sel = hits[hitIdx]; saveUi(); render(); focusNode(ui.sel); $('findN').textContent = (hitIdx + 1) + '/' + hits.length; }
+});
+
+/* ---------- side panel ---------- */
+$('refs').addEventListener('click', e => { const b = e.target.closest('[data-unref]'); if (b) { refs = refs.filter(x => x !== b.dataset.unref); render(); } });
+$('bRef').addEventListener('click', () => { refMode = !refMode; $('bRef').classList.toggle('on', refMode); $('bRef').setAttribute('aria-pressed', String(refMode)); $('bRef').textContent = refMode ? '完成多选' : '触屏多选'; setStatus(refMode ? '触屏多选：点击节点加入或移除附加知识，选完点“完成多选”' : '已完成多选'); });
+$('askForm').addEventListener('submit', e => { e.preventDefault(); const v = $('q').value; if (!v.trim()) return; $('q').value = ''; ask(v, ui.sel); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('askForm').requestSubmit(); } });
+$('detail').addEventListener('click', e => {
+  const n = byId(ui.sel); if (!n) return; const id = e.target.id;
+  if (id === 'aDel') delNode(n.id);
+  if (id === 'aRe') ask(n.t, n.p, n);
+  if (id === 'aStop' && live[n.id]) { live[n.id].stopped = true; live[n.id].ctrl.abort(); }
+  if (id === 'aEdit') renderEdit();
+  if (id === 'aRoot') { ui.sel = null; ui.draftRoot = true; refs = []; saveUi(); render(); $('q').focus(); setStatus('新主题：输入第一个问题'); }
+  if (id === 'eNo') { editing = false; renderSide(); }
+});
+$('detail').addEventListener('submit', e => {
+  e.preventDefault(); const n = byId(ui.sel); if (!n) return; const isQ = n.k === 'q';
+  const s = $('eS').value.trim(), a = $('eA').value, t = isQ ? $('eT').value.trim() : s;
+  if (!t) { setStatus(isQ ? '问题不能为空' : '方案名不能为空'); return; }
+  const patch = isQ ? {s, t, a} : {t, a}; editing = false;
+  store.patchNode(cur, n.id, patch).then(() => setStatus('已保存修改')).catch(er => setStatus(failMsg(er)));
+  if (!DB) merge(); else renderSide();
+});
+async function copyText(txt) {
+  try { await navigator.clipboard.writeText(txt); return true; } catch (e) {}
+  try { const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+}
+$('bChat').addEventListener('click', async () => {
+  const path = pathTo(ui.sel), q = $('q').value.trim(), c = buildCtx(path), r = refTxt(path, refs);
+  const txt = `下面是我在 SnapDAG 导图「${mapTitle()}」里的一条分支（map=${cur}，parent=${ui.sel || 'root'}）。请只根据这条路径${r ? '和附加知识' : ''}回答我的新问题，可以联网查资料。回答后如果我说“写回导图”，就把问题和回答作为这个节点的子节点写回 SnapDAG。\n\n${c.text || '（新主题，没有上下文）'}\n\n${r}${r ? '\n\n' : ''}【新问题】\n${q || '（在这里写你的问题）'}`;
+  if (await copyText(txt)) { setStatus('已复制：粘贴到 Claude 对话里发送'); toast('已复制这条分支和问题，粘贴到 Claude 对话里即可'); }
+  else showDlg('浏览器不允许自动复制。请在下方全选并复制：', {input: txt, ok: '关闭'});
+});
+
+/* ---------- maps popover ---------- */
+const mp = $('mapPop'), bm = $('bMap');
+const showMaps = on => { mp.hidden = !on; bm.setAttribute('aria-expanded', String(on)); bm.classList.toggle('on', on); };
+bm.addEventListener('click', e => { e.stopPropagation(); renderMapList(); showMaps(mp.hidden); });
+mp.addEventListener('click', e => {
+  const b = e.target.closest('[data-map]'); if (b) { showMaps(false); if (b.dataset.map !== cur) openMap(b.dataset.map); return; }
+  if (e.target.id === 'mNew') { showMaps(false); newMap(); }
+  if (e.target.id === 'mRen') { showMaps(false); if (cur === draft) { setStatus('先问第一个问题，再给导图起名'); return; } showDlg('导图名称', {input: mapTitle(), cb: v => { v = v.trim(); if (v) store.patchMap(cur, {title: v.slice(0, 60)}).catch(er => setStatus(failMsg(er))); }}); }
+  if (e.target.id === 'mDel') {
+    showMaps(false); if (cur === draft) { draft = null; opened = false; afterMaps(); return; }
+    const m = cur, ids = Object.keys(dbn);
+    showDlg(`删除导图“${mapTitle()}”及其中 ${ids.length} 个节点？这个操作不能撤销。`, {confirm: true, ok: '删除', cb: async () => {
+      setStatus('正在删除…'); opened = false; goneMaps.add(m); LS.set('snapdag-cur', null); if (unsubNodes) { unsubNodes(); unsubNodes = null; }
+      try { for (const i of ids) await store.delNode(m, i); await store.delMap(m); setStatus('已删除导图'); } catch (er) { setStatus(failMsg(er)); }
+      afterMaps();
+    }});
+  }
+});
+document.addEventListener('pointerdown', e => { if (!mp.hidden && !e.target.closest('.popwrap')) showMaps(false); }, true);
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName);
+  if (e.key === 'Escape') { if ($('dlg').classList.contains('on')) closeDlg(false); if (!mp.hidden) showMaps(false); return; }
+  if (typing || $('dlg').classList.contains('on')) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && toastFn) { e.preventDefault(); $('toastBtn').click(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f' || e.key === '/') { e.preventDefault(); $('findIn').focus(); return; }
+  const n = byId(ui.sel); if (!n) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delNode(n.id); return; }
+  let to = null; const sib = kids(n.p), i = sib.indexOf(n);
+  if (e.key === 'ArrowLeft') to = n.p;
+  if (e.key === 'ArrowRight') { if (isCollapsed(n.id)) ui.collapsed = ui.collapsed.filter(x => x !== n.id); to = (kids(n.id)[0] || {}).id; }
+  if (e.key === 'ArrowUp') to = (sib[i - 1] || {}).id;
+  if (e.key === 'ArrowDown') to = (sib[i + 1] || {}).id;
+  if (to) { e.preventDefault(); select(to); focusNode(to); }
+});
+
+/* ---------- download markdown ---------- */
+$('bCopy').addEventListener('click', async () => {
+  if (!N.length) { setStatus('这张导图还没有内容'); return; }
+  const d0 = new Date(), ds = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
+  let out = '# ' + mapTitle() + '\n\n由 SnapDAG 导出 · ' + ds + '\n';
+  const w = (n, d) => {
+    out += '\n' + '#'.repeat(Math.min(d + 2, 6)) + ' ' + (n.k === 'o' ? '方案' : n.p ? '追问' : '主题') + '：' + title(n) + '\n\n';
+    if (n.k === 'q' && n.t !== title(n)) out += '> 问题：' + n.t.replace(/\n/g, '\n> ') + '\n\n';
+    if (n.r && n.r.length) out += '> 附加知识：' + n.r.map(r => byId(r) ? title(byId(r)) : '（已删除）').join('、') + '\n\n';
+    if (n.a) out += n.a.replace(/^(#{1,6})\s/gm, (m, h) => '#'.repeat(Math.min(h.length + d + 1, 6)) + ' ') + '\n';
+    kids(n.id).forEach(c => w(c, d + 1));
+  };
+  roots().forEach(r => w(r, 0));
+  const fname = 'SnapDAG-' + mapTitle().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) + '-' + ds + '.md';
+  if (!DL) { setStatus(await copyText(out) ? '当前视图不能下载，已复制到剪贴板' : '当前视图不能下载'); return; }
+  try { await DL.save({filename: fname, data: out}); setStatus('已下载 ' + fname); } catch (e) { setStatus(e && e.code === 'declined' ? '已取消下载' : e && e.code === 'rate_limited' ? '请稍后再试' : '下载失败：' + (e && e.message || '未知错误')); }
+});
+
+/* ---------- divider, look, hint ---------- */
+{ const rsz = $('rsz'), main = document.querySelector('.main'), side = document.querySelector('.side');
+  const setW = w => { const max = Math.max(320, main.clientWidth * 0.7); w = Math.round(Math.min(max, Math.max(280, w))); main.style.setProperty('--sidew', w + 'px'); return w; };
+  const save = () => LS.set('snapdag-sidew', side.offsetWidth);
+  { const sw = +LS.get('snapdag-sidew', 0); if (sw) setW(sw); }
+  let st = null;
+  rsz.addEventListener('pointerdown', e => { e.preventDefault(); st = {x: e.clientX, w: side.offsetWidth}; rsz.classList.add('on'); rsz.setPointerCapture(e.pointerId); });
+  rsz.addEventListener('pointermove', e => { if (st) setW(st.w + st.x - e.clientX); });
+  const end = () => { if (!st) return; st = null; rsz.classList.remove('on'); save(); };
+  rsz.addEventListener('pointerup', end); rsz.addEventListener('pointercancel', end);
+  rsz.addEventListener('dblclick', () => { main.style.removeProperty('--sidew'); try { localStorage.removeItem('snapdag-sidew'); } catch (er) {} });
+  rsz.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setW(side.offsetWidth + (e.key === 'ArrowLeft' ? 24 : -24)); save(); } });
+}
+{ const ACC = [['红', '#e0393e', '#ff6b6f', '#fdecec', '#3a1f21'], ['蓝', '#2563eb', '#7aa7ff', '#e8efff', '#1c2640'], ['绿', '#15803d', '#4ade80', '#e7f6ec', '#17301f'], ['紫', '#7c3aed', '#b197fc', '#f1eafe', '#2a2040'], ['橙', '#ea580c', '#fb923c', '#fff0e6', '#3a2617'], ['青', '#0f766e', '#2dd4bf', '#e3f5f3', '#13302d'], ['粉', '#db2777', '#f472b6', '#fde8f1', '#3a1a2a']];
+  const root = document.documentElement; const pref = Object.assign({th: 'auto', acc: 0}, LS.get('snapdag-look', {}));
+  const apply = () => {
+    if (pref.th === 'light' || pref.th === 'dark') root.dataset.look = pref.th; else delete root.dataset.look;
+    const a = ACC[pref.acc] || ACC[0];
+    root.style.setProperty('--red', `light-dark(${a[1]},${a[2]})`); root.style.setProperty('--redsoft', `light-dark(${a[3]},${a[4]})`); root.style.setProperty('--onacc', 'light-dark(#fff,#111418)');
+    document.querySelectorAll('#segTheme button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.th === pref.th)));
+    document.querySelectorAll('#sw button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === pref.acc)));
+    LS.set('snapdag-look', pref);
+  };
+  $('sw').innerHTML = ACC.map((a, i) => `<button type="button" data-i="${i}" title="${a[0]}" aria-label="主题色：${a[0]}" style="background:${a[1]}"></button>`).join('');
+  const pop = $('pop'), bc = $('bCustom');
+  const show = on => { pop.hidden = !on; bc.setAttribute('aria-expanded', String(on)); bc.classList.toggle('on', on); };
+  bc.addEventListener('click', e => { e.stopPropagation(); show(pop.hidden); });
+  pop.addEventListener('click', e => { e.stopPropagation(); const t = e.target.closest('[data-th]'); if (t) { pref.th = t.dataset.th; apply(); } const s = e.target.closest('[data-i]'); if (s) { pref.acc = +s.dataset.i; apply(); } });
+  document.addEventListener('pointerdown', e => { if (!pop.hidden && !e.target.closest('.popwrap')) show(false); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) show(false); });
+  apply();
+}
+if (LS.get('snapdag-hint-off', null)) $('hx').remove(); else $('hx').querySelector('button').addEventListener('click', () => { $('hx').remove(); LS.set('snapdag-hint-off', 1); });
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(applyView, 100); });
+
+/* ---------- start ---------- */
+render();
+setStatus('正在连接…');
+(async () => {
+  if (!window.claude || !window.claude.use) { connOk(); setStatus('本地模式：内容只保存在本浏览器，不能提问'); $('bAsk').disabled = true; watchMaps(); return; }
+  const [db, s, dl] = await Promise.all(['db', 'sample', 'downloads'].map(k => window.claude.use(k).catch(() => null)));
+  DB = db; SAMPLE = s; DL = dl;
+  if (!SAMPLE) { $('bAsk').disabled = true; }
+  connOk();
+  setStatus(DB ? (SAMPLE ? '已连接' : '只读：这个视图不能向 Claude 提问') : '本地模式：内容只保存在本浏览器');
+  watchMaps();
+})();
+}
+</script>
+</body>
+</html>
