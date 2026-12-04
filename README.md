@@ -1,28 +1,26 @@
-<p align="right">
-  <a href="https://github.com/gulucaptain/SnapDAG-Skill/blob/main/README.md"><img src="assets/lang-en-on.png" height="28" alt="English"></a>
-  <a href="https://github.com/gulucaptain/SnapDAG-Skill/blob/main/README.zh-CN.md"><img src="assets/lang-zh-off.png" height="28" alt="简体中文"></a>
+<h1 align="center"><img src="assets/logo.svg" width="44" align="center" alt="SnapDAG logo"> SnapDAG</h1>
+
+<h3 align="center">Turn conversations into mind maps you can keep asking</h3>
+
+<p align="center">Follow up on any node with only that branch as context &nbsp;|&nbsp; Works with any agent that loads skills</p>
+
+<p align="center">
+  <a href="https://youtu.be/fzAnT_PCsu0"><img src="https://img.shields.io/badge/Demo-YouTube-e0393e?logo=youtube&logoColor=white" alt="Demo on YouTube"></a>
+  <a href="https://github.com/gulucaptain/SnapDAG-Skill/blob/main/README.zh-CN.md"><img src="https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-2563eb?logo=readme&logoColor=white" alt="中文 README"></a>
+  <a href="https://github.com/gulucaptain/SnapDAG-Skill/stargazers"><img src="https://img.shields.io/github/stars/gulucaptain/SnapDAG-Skill?style=flat&logo=github&label=Stars&labelColor=555&color=f59e0b" alt="GitHub stars"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/Agent_Skill-SKILL.md-1b2430?logo=markdown&logoColor=white" alt="Agent skill"></a>
+  <img src="https://img.shields.io/badge/Version-v1.0-5d6672" alt="Version 1.0">
 </p>
 
 <p align="center">
-  <img src="assets/banner.png" width="100%" alt="SnapDAG — Turn conversations into mind maps you can keep asking.">
+  <a href="https://youtu.be/fzAnT_PCsu0"><img src="assets/banner.png" width="92%" alt="SnapDAG — Turn conversations into mind maps you can keep asking."></a>
 </p>
 
-<p align="center">
-  <a href="https://youtu.be/fzAnT_PCsu0"><img src="assets/btn-demo.png" height="44" alt="Watch the demo"></a>&nbsp;
-  <a href="#install-the-skill"><img src="assets/btn-skill.png" height="44" alt="Install the skill"></a>
-</p>
+<p align="center">👆 Click to watch the 70-second demo: asking along a branch, ⌘-click knowledge, and loading a chat into a map</p>
 
 <br>
 
-<p align="center">
-  <a href="https://youtu.be/fzAnT_PCsu0"><img src="assets/demo-preview.gif" width="88%" alt="Click a node and ask; the answer grows along that path. ⌘-click another node to bring it in as extra knowledge."></a>
-  <br>
-  <sub>Click the preview for the full 70-second demo.</sub>
-</p>
-
-<br>
-
-## Why SnapDAG
+## How it works
 
 In one long chat, every branch of a question ends up in the same context. Ask about option B, and the model is still carrying the details of option A.
 
@@ -30,6 +28,12 @@ SnapDAG turns each question and answer into a node. When you follow up under a n
 
 <p align="center">
   <img src="assets/how-it-works.svg" width="78%" alt="Asking under “B’s risks”: the main path is sent in full, the ⌘-clicked node brings only its own content, other branches are left out.">
+</p>
+
+## Demo
+
+<p align="center">
+  <a href="https://youtu.be/fzAnT_PCsu0"><img src="assets/demo-preview.gif" width="88%" alt="Click a node and ask; the answer grows along that path. ⌘-click another node to bring it in as extra knowledge."></a>
 </p>
 
 ## Get started
@@ -42,7 +46,7 @@ SnapDAG turns each question and answer into a node. When you follow up under a n
 
 **Start from a chat.** With the skill installed, tell your agent *“Load this conversation into SnapDAG”*. It splits the chat into topics, lets you pick which ones to keep, shows an outline, and builds the map once you confirm. Your questions are kept word for word.
 
-**Need the web?** Questions asked inside SnapDAG can’t browse. Click **Copy to chat**, ask your agent with web search and files, then say *“write it back”* — the answer lands under the node you started from.
+**Need the web?** Questions asked inside SnapDAG can’t browse the web. Click **Copy to chat**, ask your agent with web search and files, then say *“write it back”* — the answer lands under the node you started from.
 
 ## Features
 
@@ -58,9 +62,7 @@ SnapDAG turns each question and answer into a node. When you follow up under a n
 
 Plus many maps in one place, editable nodes, and a live count of how much context each question carries. When a path gets long, distant nodes are trimmed to their first 500 characters.
 
-## Install the skill
-
-<a href="skills/snapdag/SKILL.md"><img src="assets/btn-skillmd.png" height="40" alt="View SKILL.md"></a>
+## Install
 
 SnapDAG ships as a standard `SKILL.md` skill, so it works with any agent that loads skills. Copy the folder into your agent’s skills directory:
 
@@ -131,6 +133,23 @@ Your maps are visible only to you. If you share SnapDAG from the Share menu, any
 - [ ] Local version that runs on files, with any command-line agent as the backend
 - [ ] A privacy reminder before sharing
 - [ ] Open-source release
+
+## 📖 Citation
+
+If SnapDAG helps your research or writing, please cite:
+
+```bibtex
+@misc{snapdag2026,
+  title        = {SnapDAG: Turning Conversations into Mind Maps You Can Keep Asking},
+  author       = {{SnapDAG contributors}},
+  year         = {2026},
+  howpublished = {\url{https://github.com/gulucaptain/SnapDAG-Skill}}
+}
+```
+
+## 🤝 Contributing
+
+Issues, feature ideas, and maps you built with SnapDAG are all welcome. If it helps you, a ⭐ star helps others find it.
 
 <br>
 

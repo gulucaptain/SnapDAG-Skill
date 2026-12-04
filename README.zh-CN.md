@@ -1,28 +1,26 @@
-<p align="right">
-  <a href="https://github.com/gulucaptain/SnapDAG-Skill/blob/main/README.md"><img src="assets/lang-en-off.png" height="28" alt="English"></a>
-  <a href="https://github.com/gulucaptain/SnapDAG-Skill/blob/main/README.zh-CN.md"><img src="assets/lang-zh-on.png" height="28" alt="简体中文"></a>
+<h1 align="center"><img src="assets/logo.svg" width="44" align="center" alt="SnapDAG logo"> SnapDAG</h1>
+
+<h3 align="center">把对话变成可追问的思维导图</h3>
+
+<p align="center">在任意节点下追问，只带这一条分支的上下文 &nbsp;|&nbsp; 支持技能的 Agent 都能用</p>
+
+<p align="center">
+  <a href="https://youtu.be/fzAnT_PCsu0"><img src="https://img.shields.io/badge/%E6%BC%94%E7%A4%BA-YouTube-e0393e?logo=youtube&logoColor=white" alt="演示视频"></a>
+  <a href="https://github.com/gulucaptain/SnapDAG-Skill/blob/main/README.md"><img src="https://img.shields.io/badge/README-English-2563eb?logo=readme&logoColor=white" alt="English README"></a>
+  <a href="https://github.com/gulucaptain/SnapDAG-Skill/stargazers"><img src="https://img.shields.io/github/stars/gulucaptain/SnapDAG-Skill?style=flat&logo=github&label=Stars&labelColor=555&color=f59e0b" alt="GitHub stars"></a>
+  <a href="#安装"><img src="https://img.shields.io/badge/Agent_Skill-SKILL.md-1b2430?logo=markdown&logoColor=white" alt="Agent 技能"></a>
+  <img src="https://img.shields.io/badge/Version-v1.0-5d6672" alt="版本 1.0">
 </p>
 
 <p align="center">
-  <img src="assets/banner.zh-CN.png" width="100%" alt="SnapDAG：把对话变成可追问的思维导图">
+  <a href="https://youtu.be/fzAnT_PCsu0"><img src="assets/banner.zh-CN.png" width="92%" alt="SnapDAG：把对话变成可追问的思维导图"></a>
 </p>
 
-<p align="center">
-  <a href="https://youtu.be/fzAnT_PCsu0"><img src="assets/btn-demo.zh-CN.png" height="44" alt="观看演示"></a>&nbsp;
-  <a href="#安装技能"><img src="assets/btn-skill.zh-CN.png" height="44" alt="安装技能"></a>
-</p>
+<p align="center">👆 点击观看 70 秒演示：沿分支追问、⌘ 点选附加知识、把对话载入导图</p>
 
 <br>
 
-<p align="center">
-  <a href="https://youtu.be/fzAnT_PCsu0"><img src="assets/demo-preview.gif" width="88%" alt="演示：点击节点后提问，回答沿着这条路径生成；按住 ⌘ 点选其他节点作为附加知识"></a>
-  <br>
-  <sub>点击动图观看完整演示视频（英文，70 秒）</sub>
-</p>
-
-<br>
-
-## 为什么是 SnapDAG
+## 原理
 
 在一条长对话里探索一个问题，所有分支都挤在同一个上下文里。回头追问方案 B 时，模型还带着方案 A 的细节。
 
@@ -30,6 +28,12 @@ SnapDAG 把每次问答变成一个节点。在某个节点下追问时，只把
 
 <p align="center">
   <img src="assets/how-it-works.zh-CN.svg" width="78%" alt="在“B 的风险”下追问：主路径带完整上下文，⌘ 点选的节点只带自身内容，其他分支不带入">
+</p>
+
+## 演示
+
+<p align="center">
+  <a href="https://youtu.be/fzAnT_PCsu0"><img src="assets/demo-preview.gif" width="88%" alt="演示：点击节点后提问，回答沿着这条路径生成；按住 ⌘ 点选其他节点作为附加知识"></a>
 </p>
 
 ## 开始使用
@@ -58,9 +62,7 @@ SnapDAG 把每次问答变成一个节点。在某个节点下追问时，只把
 
 另外还有：多张导图集中管理，节点可以直接编辑，提问框实时显示这次带了多少上下文。路径太长时，较远的节点只带开头 500 字。
 
-## 安装技能
-
-<a href="skills/snapdag/SKILL.md"><img src="assets/btn-skillmd.zh-CN.png" height="40" alt="查看 SKILL.md"></a>
+## 安装
 
 SnapDAG 是标准的 `SKILL.md` 技能，任何支持技能的 Agent 都能用。把文件夹复制到你的 Agent 的技能目录：
 
@@ -131,6 +133,23 @@ maps/<mapId>/nodes/<nodeId>  {p, k, t, a, s, r, c}
 - [ ] 本地版：数据存成本地文件，任意命令行 Agent 都可以作为后端
 - [ ] 共享前的隐私提示
 - [ ] 开源发布
+
+## 📖 引用
+
+如果 SnapDAG 对你的研究或写作有帮助，欢迎引用：
+
+```bibtex
+@misc{snapdag2026,
+  title        = {SnapDAG: Turning Conversations into Mind Maps You Can Keep Asking},
+  author       = {{SnapDAG contributors}},
+  year         = {2026},
+  howpublished = {\url{https://github.com/gulucaptain/SnapDAG-Skill}}
+}
+```
+
+## 🤝 参与贡献
+
+欢迎提 Issue、提功能建议，也欢迎分享你用 SnapDAG 做的导图。如果它对你有帮助，点个 ⭐ 能让更多人看到它。
 
 <br>
 
