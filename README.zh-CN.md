@@ -76,8 +76,6 @@ cp -r skills/snapdag <你的 Agent 技能目录>/
 
 如果是通过上传文件安装技能的对话应用，把 `skills/snapdag` 文件夹打包成 zip 上传即可。
 
-**没有 artifact 运行环境的 Agent**（比如 Codex、命令行 Agent）会自动使用本地版：导图存成工作目录下 `snapdag/maps/` 里的 JSON 文件，技能会生成 `snapdag/SnapDAG.html`，用任意浏览器打开即可。页面里点**复制到对话**，把分支交给你的 Agent，它回答后把新节点写回文件，刷新页面就能看到。
-
 <details>
 <summary><b>快捷键</b></summary>
 
@@ -107,7 +105,7 @@ SnapDAG/
 └── assets/                  图片和演示视频
 ```
 
-`app/index.html` 是在线应用，用到宿主提供的三个能力：`db` 存导图，`sample` 向模型提问，`downloads` 下载 Markdown。没有宿主时会进入本地模式：导图来自 `skills/snapdag/scripts/build_viewer.py` 嵌入的 JSON 文件，浏览器里的改动用**导出 JSON** 带回，提问通过**复制到对话**交给 Agent。
+`app/index.html` 是在线应用，用到宿主提供的三个能力：`db` 存导图，`sample` 向模型提问，`downloads` 下载 Markdown。直接用浏览器打开会进入本地模式：可以浏览和下载，内容只存在本浏览器，不能提问。
 
 导图存在宿主的文档数据库里，每个节点一个文档，几个回答同时写入也不会互相覆盖：
 

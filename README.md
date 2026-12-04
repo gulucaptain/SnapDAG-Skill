@@ -76,8 +76,6 @@ cp -r skills/snapdag <your-agent-skills-dir>/
 
 For a chat app that installs skills from a file, zip the `skills/snapdag` folder and upload it.
 
-**Agents without an artifact runtime** (Codex, command-line agents) use the local mode automatically. Maps are saved as JSON in `snapdag/maps/` under your working folder, and the skill builds `snapdag/SnapDAG.html`, a page you open in any browser. There, **Copy to chat** hands a branch to your agent, which answers and writes the new node back; refresh the page to see it.
-
 <details>
 <summary><b>Keyboard shortcuts</b></summary>
 
@@ -107,7 +105,7 @@ SnapDAG/
 └── assets/                  images and the demo video
 ```
 
-`app/index.html` is the hosted app. It uses three capabilities from its host: `db` to store maps, `sample` to ask the model, and `downloads` to save Markdown. Without that host it runs in local mode: maps come from JSON files embedded by `skills/snapdag/scripts/build_viewer.py`, edits stay in the browser until you use **Export JSON**, and questions go to your agent through **Copy to chat**.
+`app/index.html` is the hosted app. It uses three capabilities from its host: `db` to store maps, `sample` to ask the model, and `downloads` to save Markdown. Opened directly in a browser, it runs in local mode: you can browse and download, maps stay in that browser, and asking is off.
 
 Maps live in the host’s document database, one document per node, so parallel answers never overwrite each other:
 
