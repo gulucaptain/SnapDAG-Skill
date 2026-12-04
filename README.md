@@ -1,16 +1,20 @@
-<h1 align="center"><img src="assets/logo.svg" width="44" align="center" alt="SnapDAG logo"> SnapDAG</h1>
+<div align="center">
 
-<h3 align="center">Turn conversations into mind maps you can keep asking</h3>
+# <img src="assets/logo.svg" height="44" align="top" alt="logo"> SnapDAG
 
-<p align="center">Follow up on any node with only that branch as context &nbsp;|&nbsp; Works with any agent that loads skills</p>
+### Turn conversations into mind maps you can keep asking
 
-<p align="center">
-  <a href="https://youtu.be/fzAnT_PCsu0"><img src="https://img.shields.io/badge/Demo-YouTube-e0393e?logo=youtube&logoColor=white" alt="Demo on YouTube"></a>
-  <a href="https://github.com/gulucaptain/SnapDAG-Skill/blob/main/README.zh-CN.md"><img src="https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-2563eb?logo=readme&logoColor=white" alt="中文 README"></a>
-  <a href="https://github.com/gulucaptain/SnapDAG-Skill/stargazers"><img src="https://img.shields.io/github/stars/gulucaptain/SnapDAG-Skill?style=flat&logo=github&label=Stars&labelColor=555&color=f59e0b" alt="GitHub stars"></a>
-  <a href="#install"><img src="https://img.shields.io/badge/Agent_Skill-SKILL.md-1b2430?logo=markdown&logoColor=white" alt="Agent skill"></a>
-  <img src="https://img.shields.io/badge/Version-v1.0-5d6672" alt="Version 1.0">
+Follow up on any node with only that branch as context　|　Works with any agent that loads skills
+
+<p>
+  <a href="https://youtu.be/fzAnT_PCsu0"><img src="https://img.shields.io/badge/Demo-YouTube-e0393e?style=flat-square&labelColor=2D3348&logo=youtube&logoColor=white" alt="Demo on YouTube"></a>
+  <a href="https://github.com/gulucaptain/SnapDAG-Skill/blob/main/README.zh-CN.md"><img src="https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-2563eb?style=flat-square&labelColor=2D3348&logo=readme&logoColor=white" alt="中文 README"></a>
+  <a href="https://github.com/gulucaptain/SnapDAG-Skill/stargazers"><img src="https://img.shields.io/github/stars/gulucaptain/SnapDAG-Skill?style=flat-square&logo=github&label=Stars&color=F0A500&labelColor=2D3348" alt="GitHub stars"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/Agent_Skill-SKILL.md-1b2430?style=flat-square&labelColor=2D3348&logo=markdown&logoColor=white" alt="Agent skill"></a>
+  <img src="https://img.shields.io/badge/Version-v1.0-5d6672?style=flat-square&labelColor=2D3348" alt="Version 1.0">
 </p>
+
+</div>
 
 <p align="center">
   <a href="https://youtu.be/fzAnT_PCsu0"><img src="assets/banner.png" width="92%" alt="SnapDAG — Turn conversations into mind maps you can keep asking."></a>
