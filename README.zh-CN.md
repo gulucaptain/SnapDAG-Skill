@@ -55,7 +55,9 @@ SnapDAG 都是在你和 Claude 或 Codex 的对话框里使用的，有两种开
 
 也可以直接带着问题开始：说“用 SnapDAG 帮我研究 X”。它会先在对话里回答这个问题，再把这一问一答作为新导图的根节点。
 
-**需要联网？** Codex 版的回答可以自己联网搜索。Claude 版页面里的提问不能联网：点**复制到对话**，交给你的 Agent 带着搜索和文件问，问完说“写回导图”，回答会挂回原来的节点下。
+**需要联网？** Codex 版的回答可以自己联网搜索。Claude 版在 Claude 桌面版里装上[本机服务](claude/README.zh-CN.md)后，由你自己的 Claude Code 回答，用 Claude 自带的搜索和网页阅读；在网页版、手机上或没装本机服务时，通过你在 Claude 里连接的搜索连接器联网（Parallel Search、Exa 或 Tavily；Parallel Search 不用注册）：对 Agent 说“帮我连接搜索连接器”，连好后点页面右上角的“刷新连接”。联网开关在页面的“自定义”里。需要读文件或其他工具时，在对话里问，问完说“写回导图”，回答会挂回对应的节点下。
+
+**有图片？** 提问时点提问框左边的 **+** 附图，或直接粘贴截图。把对话整理成导图、写回导图时，对话里的图片（你附的图、AI 生成或展示过的图）会一起挂到对应节点上。回答里的网页图片也会显示出来：Codex 版由插件下载；Claude 版由本机服务下载并保存，没有本机服务时显示成可以点开原图的图片框。
 
 ## ✨ 能做什么
 
@@ -80,7 +82,7 @@ SnapDAG 有两个版本，导图完全一样，按你用的应用选择。
 | | Claude 版 | Codex 版 |
 |---|---|---|
 | 运行在 | Claude（artifact 页面） | Codex 桌面版（插件） |
-| 回答来自 | 你的 Claude 账号 | 你已登录的 Codex 账号，可联网搜索 |
+| 回答来自 | 你的 Claude 账号，可通过搜索连接器联网；桌面版装上本机服务后，由你的 Claude Code 回答，自带联网 | 你已登录的 Codex 账号，可联网搜索 |
 | 导图保存在 | Claude 的 artifact 存储 | 你电脑上的 `~/.snapdag/` |
 | 文件夹 | [`claude/`](claude) | [`codex/`](codex) |
 
@@ -106,6 +108,12 @@ cp -r claude/skills/snapdag <你的 Agent 技能目录>/
 如果是通过上传文件安装技能的对话应用，把 `claude/skills/snapdag` 文件夹打包成 zip 上传即可。
 
 然后对 Claude 说“打开 SnapDAG”。第一次使用时，Claude 会用技能里自带的 `app/index.html` 为你发布一份自己的应用并给出链接，之后一直用这个页面。应用需要在 Claude 网页版或桌面版里使用，那里的页面才能保存数据、向 Claude 提问。
+
+想在 Claude 桌面版里用你自己的 Claude Code 回答（自带联网、网页图片），再装本机服务（需要 Node.js 20+ 和已登录的 Claude Code），装完完全退出并重新打开 Claude 桌面版。详见 [claude/README.zh-CN.md](claude/README.zh-CN.md)。
+
+```bash
+cd SnapDAG-Skill/claude && node scripts/install.mjs
+```
 
 **Codex 版**需要 macOS、Node.js 22.13+，以及已登录的 Codex CLI。安装后重启 Codex，在聊天里选择 SnapDAG。详见 [codex/README.zh-CN.md](codex/README.zh-CN.md)。
 
@@ -138,23 +146,24 @@ cd SnapDAG-Skill/codex && node scripts/install.mjs
 
 ```
 SnapDAG/
-├── claude/skills/snapdag/
-│   ├── SKILL.md                  Agent 技能
-│   └── app/index.html            Claude 版导图应用，单个 HTML 文件
+├── claude/                       Claude 版（见 claude/README.zh-CN.md）
+│   ├── skills/snapdag/           发布的技能：SKILL.md + app/index.html（构建生成）
+│   ├── src/snapdag/              技能和导图应用的源文件
+│   └── server/                   可选的本机服务（Claude 桌面版）
 ├── codex/                        Codex 版插件（见 codex/README.zh-CN.md）
 ├── assets/                       图片和演示视频
 └── LICENSE
 ```
 
-Codex 版的界面由 `claude/skills/snapdag/app/index.html` 构建而来，只替换平台层：导图存进本地 SQLite 文件，回答来自 Codex App Server。
+Codex 版的界面由 `claude/src/snapdag/app/index.html` 构建而来，只替换平台层：导图存进本地 SQLite 文件，回答来自 Codex App Server。
 
-`app/index.html` 是在线应用，用到宿主提供的四个能力：`db` 存导图，`sample` 向模型提问（可附图片），`assets` 保存你附带的图片，`downloads` 下载 Markdown。直接用浏览器打开会进入本地模式：可以浏览和下载，内容只存在本浏览器，不能提问。
+`app/index.html` 是在线应用，用到宿主提供的五个能力：`db` 存导图，`sample` 向模型提问（可附图片），`assets` 保存图片，`downloads` 下载 Markdown，`mcp` 连接本机服务 `host:snapdag`（Claude 桌面版），或通过用户自己的搜索连接器联网（Parallel Search、Exa 或 Tavily）。直接用浏览器打开会进入本地模式：可以浏览和下载，内容只存在本浏览器，不能提问。
 
 导图存在宿主的文档数据库里，每个节点一个文档，几个回答同时写入也不会互相覆盖：
 
 ```
 maps/<mapId>                 {title, createdAt, updatedAt, origin}
-maps/<mapId>/nodes/<nodeId>  {p, k, t, a, s, r, c}
+maps/<mapId>/nodes/<nodeId>  {p, k, t, a, s, r, im, c}
 ```
 
 | 字段 | 含义 |
@@ -165,14 +174,14 @@ maps/<mapId>/nodes/<nodeId>  {p, k, t, a, s, r, c}
 | `a` | Markdown 正文 |
 | `s` | 问答节点的短标题 |
 | `r` | 附加知识引用的节点 id |
-| `im` | Claude 版：提问时附带图片的 id（Codex 版把图片以 `snapdag-asset://` 链接写在 Markdown 里） |
+| `im` | Claude 版：提问时附带图片的 id。回答里的图片以 `/_blob/<id>` 写在正文里，显示为图片（Codex 版把图片以 `snapdag-asset://` 链接写在 Markdown 里） |
 | `c` | 创建时间（毫秒），同级节点按它排序 |
 
 </details>
 
 ## 🔒 隐私：导图存在哪里
 
-**Claude 版：**导图默认只有你自己能看到。从分享菜单共享 SnapDAG 后，能打开的人可以读到其中所有导图。
+**Claude 版：**导图默认只有你自己能看到。从分享菜单共享 SnapDAG 后，能打开的人可以读到其中所有导图。用页面内的 Claude 联网时，搜索词会发给你选的搜索连接器；用本机服务时，回答和联网用的是你自己的 Claude Code 账号。
 
 **Codex 版：**导图保存在你电脑上的 `~/.snapdag/`。每次提问只把所问的分支（和其中的图片）发给 Codex。
 
@@ -182,6 +191,8 @@ maps/<mapId>/nodes/<nodeId>  {p, k, t, a, s, r, c}
 - [x] Agent 技能：载入对话、从第一问开始、写回导图
 - [x] Codex 版：桌面插件，导图存在本机，回答可联网搜索
 - [x] 提问可附图片，回答可画示意图
+- [x] Claude 版本机服务：用你自己的 Claude Code 回答，自带联网和网页图片
+- [x] 把对话载入导图时，对话里的图片一起带上
 - [x] 开源发布（MIT）
 - [ ] 共享前的隐私提示
 - [ ] Codex 版支持 Windows 和 Linux

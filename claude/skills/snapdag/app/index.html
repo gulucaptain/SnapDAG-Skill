@@ -20,6 +20,18 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans SC"
 button,select,textarea,input{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style id="snapdag-local-style">
+.plusWrap{position:relative;display:inline-flex}
+.btn.plus{width:36px;padding:0;font-size:22px;font-weight:300;line-height:1;display:inline-grid;place-items:center}
+.btn.plus[hidden]{display:none}
+.btn.plus[aria-expanded=true]{background:var(--redsoft);border-color:var(--red);color:var(--red)}
+.plusMenu{position:absolute;left:0;bottom:calc(100% + 8px);z-index:30;min-width:200px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:6px}
+.plusMenu[hidden]{display:none}
+.plusMenu [role=menuitem]{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.plusMenu [role=menuitem]:hover,.plusMenu [role=menuitem]:focus-visible{background:var(--redsoft);color:var(--red);outline:none}
+.plusHint{font-size:12px;color:var(--mute);padding:4px 10px 6px}
+.srcInfo{font-size:13px;line-height:1.5}
+</style>
 </head>
 <body>
 <style>
@@ -83,7 +95,7 @@ button,select,textarea,input{font:inherit;color:inherit}
     <button class="btn" id="bZin" type="button" aria-label="放大">＋</button>
     <button class="btn" id="bZout" type="button" aria-label="缩小">－</button>
     <button class="btn" id="bCopy" type="button">下载 Markdown</button>
-    <span class="popwrap"><button class="btn" id="bCustom" type="button" aria-haspopup="dialog" aria-expanded="false">自定义</button><div class="pop" id="pop" role="dialog" aria-label="自定义外观" hidden><div class="pl">外观</div><div class="seg" id="segTheme"><button type="button" data-th="light">白底黑字</button><button type="button" data-th="dark">黑底白字</button><button type="button" data-th="auto">跟随系统</button></div><div class="pl">主题色</div><div class="sw" id="sw"></div></div></span>
+    <span class="popwrap"><button class="btn" id="bCustom" type="button" aria-haspopup="dialog" aria-expanded="false">自定义</button><div class="pop" id="pop" role="dialog" aria-label="自定义外观" hidden><div class="pl">外观</div><div class="seg" id="segTheme"><button type="button" data-th="light">白底黑字</button><button type="button" data-th="dark">黑底白字</button><button type="button" data-th="auto">跟随系统</button></div><div class="pl">主题色</div><div class="sw" id="sw"></div><div class="pl">回答时联网</div><div class="seg" id="segWeb" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button type="button" data-web="1">开</button><button type="button" data-web="0">关</button></div><div class="pl">回答来自</div><div class="srcInfo" id="srcInfo">页面内的 Claude</div></div></span>
     <button class="btn" id="bRef" type="button" aria-pressed="false" title="手机和平板用：开启后，点击节点即可把它作为附加知识加入或移除">触屏多选</button>
     <span class="conn" id="conn" aria-hidden="true"></span><span class="status" id="status">正在连接…</span><button class="btn rc" id="bRc" type="button" title="重新连接存储：右上角状态不对，或者导图没有及时同步时点一下"><i aria-hidden="true">⟳</i><span>刷新连接</span></button>
     <span class="hintx" id="hx" title="点 Claude 面板右上角的 ⤢ 按钮，可隐藏对话、展开为整窗">⤢ 右上角可展开<button type="button" aria-label="不再提示">×</button></span>
@@ -157,7 +169,7 @@ button,select,textarea,input{font:inherit;color:inherit}
 .ask{border-top:1px solid var(--line);padding:12px 16px;display:grid;gap:8px}
 .ask textarea{width:100%;min-height:76px;max-height:200px;resize:vertical;border:1.5px solid var(--line);border-radius:10px;padding:10px;font-size:16px;background:var(--bg)}
 .ask .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.md a{color:var(--red);overflow-wrap:anywhere}.md img{max-width:100%;height:auto;border-radius:8px;cursor:zoom-in}
+.md a{color:var(--red);overflow-wrap:anywhere}.md img{max-width:100%;height:auto;border-radius:8px;cursor:zoom-in}.md .wimg{display:block;margin:10px 0}.md .wimg img{display:block}.md .wimg .wnote{display:block;font-size:12px;color:var(--mute);margin-top:4px}
 .fig{margin:0 0 12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}.fig>img{display:block;margin:0 auto;max-width:100%;max-height:520px;height:auto;cursor:zoom-in}
 .fig .wait{margin:0;color:#6b7280;font-size:13px;text-align:center}.figc{margin:-6px 0 12px;font-size:12px;color:var(--mute)}.figc summary{cursor:pointer;width:max-content}.figc pre{margin-top:6px}
 .imgs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.imgs img{width:104px;height:78px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:var(--bg)}
@@ -185,14 +197,15 @@ img.bad{opacity:.25}
         <div class="pend" id="pend"></div>
         <textarea id="q" placeholder="例如：这个方向的数据怎么构造？"></textarea>
         <div class="row">
-          <button class="btn" id="bImg" type="button" hidden title="附加图片：也可以直接粘贴或拖进提问框">图片</button><input type="file" id="fImg" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+          <span class="plusWrap"><button class="btn plus" id="bImg" type="button" hidden aria-label="添加" aria-haspopup="menu" aria-expanded="false" aria-controls="plusMenu" title="添加图片">+</button><div class="plusMenu" id="plusMenu" role="menu" hidden><button type="button" role="menuitem" id="miImg"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="7.5" cy="8" r="1.6" fill="currentColor"/><path d="M3.5 15l4.5-4.5 3 3 2.5-2.5 3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>图片</button><div class="plusHint">也可以直接粘贴截图，或拖进提问框</div></div></span><input type="file" id="fImg" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
           <select id="tier" aria-label="思考深度">
             <option value="quick">快速</option>
             <option value="default" selected>标准</option>
             <option value="complex">深入</option>
           </select>
+          <button class="btn" id="bWeb" type="button" hidden aria-pressed="false">联网</button>
           <span class="hint" id="askHint">Enter 发送，Shift+Enter 换行</span>
-          <button class="btn" id="bChat" type="button" title="把这条路径的上下文和问题复制下来，粘贴到 Claude 对话里问（对话里可以联网搜索、读文件）">复制到对话</button>
+          <button class="btn" id="bChat" type="button" hidden title="把这条路径的上下文和问题复制下来，粘贴到 Claude 对话里问（对话里可以联网搜索、读文件）">复制到对话</button>
           <button class="btn primary" id="bAsk" type="submit">提问</button>
         </div>
       </form>
@@ -212,6 +225,11 @@ const newId = p => (p || 'n') + Date.now().toString(36) + Math.random().toString
 let DB = null, SAMPLE = null, DL = null, ASSETS = null, IMGLIM = null, started = false;
 let pend = [], imgNums = null; const mmCache = new Map();
 const blobUrl = id => /^[A-Za-z0-9_-]{8,64}$/.test(String(id)) ? '/_blob/' + id : '';
+// Web images: the page itself can show only data: and blob: images. An edition with a helper sets
+// webImages(root) to fill in the .wimg boxes, and keepWebImages(text) to save them as the page's own images.
+let webImages = null, keepWebImages = null;
+// Stored images are page-internal links: name them in text that leaves the page (context, Markdown export).
+const noBlobMd = s => String(s || '').replace(/!\[([^\]]*)\]\(\/_blob\/[A-Za-z0-9_-]+\)/g, (m, alt) => '〔图片' + (alt ? '：' + alt : '') + '〕');
 let maps = {}, cur = null, draft = null, opened = false, pendingMap = null; const goneMaps = new Set();
 let dbn = {}, live = {}, N = [], BY = {}, KIDS = {};
 let ui = {sel: null, collapsed: []}, refs = [], refMode = false, editing = false, needFit = true, hits = null, hitIdx = -1;
@@ -254,10 +272,15 @@ function afterMaps() {
 }
 const mapTitle = () => cur === draft ? '新导图' : (maps[cur] && maps[cur].title) || '未命名导图';
 function newMap() { draft = newId('m'); openMap(draft); setStatus('新导图：在右侧输入第一个问题'); setTimeout(() => $('q').focus(), 0); }
+// Unsent question drafts are kept per map in this browser.
+const draftKey = id => 'snapdag-draft-' + id;
+function loadDraft() { $('q').value = cur ? LS.get(draftKey(cur), '') : ''; }
+function saveDraft() { if (cur) LS.set(draftKey(cur), $('q').value); }
 function openMap(id) {
   if (unsubNodes) { unsubNodes(); unsubNodes = null; }
   if (draft && id !== draft) draft = null;
   cur = id; opened = true; LS.set('snapdag-cur', id); dbn = {}; refs = []; hits = null; $('findIn').value = ''; editing = false; needFit = true;
+  loadDraft();
   ui = LS.get('snapdag-ui-' + id, {sel: null, collapsed: []}); if (want.m === id && want.n) { ui.sel = want.n; want.n = null; }
   $('mapName').textContent = mapTitle(); renderMapList();
   if (id === draft) { merge(); return; }
@@ -311,7 +334,7 @@ function select(id) { ui.sel = id; ui.draftRoot = false; refs = []; editing = fa
 function md(src) {
   const lines = String(src || '').split('\n'); let html = '', list = null, para = [], code = null, table = null;
   const inline = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^)]*&quot;)?\)/g, (m0, alt, u) => /^(\/_blob\/[A-Za-z0-9_-]+|data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=]+)$/.test(u) ? `<img src="${u}" alt="${alt}">` : /^https:\/\//.test(u) ? `<a href="${u}" target="_blank" rel="noopener noreferrer">图片：${alt || '打开链接'} ↗</a>` : (alt ? '〔图片：' + alt + '〕' : '〔图片〕'))
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^)]*&quot;)?\)/g, (m0, alt, u) => /^(\/_blob\/[A-Za-z0-9_-]+|data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=]+)$/.test(u) ? `<img src="${u}" alt="${alt}">` : /^https:\/\//.test(u) ? `<span class="wimg" data-src="${u}" data-alt="${alt}"><a href="${u}" target="_blank" rel="noopener noreferrer">网页图片：${alt || '打开原图'} ↗</a></span>` : (alt ? '〔图片：' + alt + '〕' : '〔图片〕'))
     .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   const flushP = () => { if (para.length) { html += '<p>' + para.map(inline).join('<br>') + '</p>'; para = []; } };
   const flushL = () => { if (list) { html += `<${list.t}>` + list.items.map(i => '<li>' + inline(i) + '</li>').join('') + `</${list.t}>`; list = null; } };
@@ -444,6 +467,7 @@ function renderSide() {
   if (n.k === 'q' && (n.p || n.s)) { const long = n.t.length > 120 || n.t.split('\n').length > 3; const qb = document.createElement(long ? 'details' : 'div'); qb.className = 'qbox'; if (long) { const sm = document.createElement('summary'); sm.textContent = '你的问题（点击展开全文）'; qb.appendChild(sm); qb.appendChild(document.createTextNode(n.t)); } else qb.textContent = '你的问题：' + n.t; $('detail').querySelector('h2').after(qb); }
   if (n.im && n.im.length) { const g = document.createElement('div'); g.className = 'imgs'; n.im.forEach((id, i) => { const u = blobUrl(id); if (!u) return; const im = new Image(); im.src = u; im.alt = `你附带的图片 ${i + 1}`; im.onerror = () => im.classList.add('bad'); g.appendChild(im); }); ($('detail').querySelector('.qbox') || $('detail').querySelector('h2')).after(g); }
   drawMermaid($('detail'));
+  if (webImages) webImages($('detail'));
   if (n.r && n.r.length) { const rr = document.createElement('div'); rr.className = 'qbox'; rr.style.borderLeftStyle = 'dashed'; rr.textContent = '本回答参考的附加知识：' + n.r.map(id => byId(id) ? title(byId(id)) : '（已删除）').join('、'); ($('detail').querySelector('.qbox') || $('detail').querySelector('h2')).after(rr); }
 }
 function renderEdit() {
@@ -460,8 +484,8 @@ function renderEdit() {
 /* ---------- context ---------- */
 const BUDGET = 24000, KEEP = 2;
 const imgTag = n => { if (!n.im || !n.im.length) return ''; const k = imgNums && imgNums[n.id]; return k && k.length ? `\n【用户在这一步附了图：${k.map(x => '图' + x).join('、')}】` : `\n【用户在这一步附了 ${n.im.length} 张图片，这次没有一起发送】`; };
-const fmtNode = (n, i, a) => n.k === 'o' ? `【第${i + 1}步·用户选中的方案】${n.t}\n${a}` : `【第${i + 1}步·${i === 0 ? '主题' : '追问'}】${n.t}${imgTag(n)}\n【回答】\n${a}`;
-const brief = a => { const s = String(a || '').replace(/```\s*(svg|mermaid)[\s\S]*?(```|$)/gi, '〔一张示意图，代码略〕').replace(/\n{2,}/g, '\n'); return s.length > 500 ? s.slice(0, 500) + '…（较远的上下文，已压缩）' : s; };
+const fmtNode = (n, i, a) => n.k === 'o' ? `【第${i + 1}步·用户选中的方案】${n.t}\n${noBlobMd(a)}` : `【第${i + 1}步·${i === 0 ? '主题' : '追问'}】${n.t}${imgTag(n)}\n【回答】\n${noBlobMd(a)}`;
+const brief = a => { const s = noBlobMd(a).replace(/```\s*(svg|mermaid)[\s\S]*?(```|$)/gi, '〔一张示意图，代码略〕').replace(/\n{2,}/g, '\n'); return s.length > 500 ? s.slice(0, 500) + '…（较远的上下文，已压缩）' : s; };
 function buildCtx(path) {
   const parts = path.map((n, i) => fmtNode(n, i, n.a || ''));
   let total = parts.reduce((s, x) => s + x.length, 0), comp = 0;
@@ -501,7 +525,7 @@ ${question}${qImgs && qImgs.length ? `\n【用户随这个问题附了图：${qI
 function splitAnswer(text) {
   const lines = String(text || '').split('\n'); const rest = [], opts = []; let cur2 = null;
   for (const ln of lines) {
-    const m = ln.match(/^#{2,4}\s*方案\s*[:：]\s*(.+?)\s*$/);
+    const m = ln.match(/^#{2,4}\s*(?:\*\*)?\s*(?:方案|方向|选项|思路|路线)\s*(?:[一二三四五六七八九十]+|\d+|[A-Za-z])?\s*[:：]\s*(.+?)\s*$/);
     if (m) { cur2 = {title: m[1].replace(/\*\*/g, ''), lines: []}; opts.push(cur2); continue; }
     if (cur2 && /^#{2,4}\s/.test(ln)) cur2 = null;
     (cur2 ? cur2.lines : rest).push(ln);
@@ -541,7 +565,13 @@ function addFiles(list) {
   if (skipped) setStatus(`有 ${skipped} 张图片格式不支持或太大，已跳过`);
   renderPend(); $('q').focus();
 }
-$('bImg').addEventListener('click', () => $('fImg').click());
+{ const pb = $('bImg'), pm = $('plusMenu');
+  const open = on => { pm.hidden = !on; pb.setAttribute('aria-expanded', String(on)); if (on) $('miImg').focus(); };
+  pb.addEventListener('click', e => { e.stopPropagation(); open(pm.hidden); });
+  $('miImg').addEventListener('click', () => { open(false); $('fImg').click(); });
+  document.addEventListener('pointerdown', e => { if (!pm.hidden && !e.target.closest('.plusWrap')) open(false); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pm.hidden) { open(false); pb.focus(); } });
+}
 $('fImg').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
 $('pend').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; const [x] = pend.splice(+b.dataset.rm, 1); if (x) URL.revokeObjectURL(x.url); renderPend(); });
 $('q').addEventListener('paste', e => { const fs = [...(e.clipboardData && e.clipboardData.files || [])].filter(f => /^image\//.test(f.type)); if (!fs.length || !IMGLIM) return; if (!e.clipboardData.getData('text/plain')) e.preventDefault(); addFiles(fs); });
@@ -560,10 +590,207 @@ $('q').addEventListener('paste', e => { const fs = [...(e.clipboardData && e.cli
 }
 
 /* ---------- asking ---------- */
+/* ---------- web search: optional, through the viewer's own search connector ---------- */
+// The page declares these connectors in its mcp capability and uses whichever one the viewer has
+// connected in claude.ai (first match wins). Argument names follow each connector's documented tool.
+const WEB_PROVIDERS = [
+  {server: 'Parallel Search', tool: 'web_search', input: (q, goal) => ({objective: goal || q, search_queries: [q]})},
+  {server: 'Exa', tool: 'web_search_exa', input: q => ({query: q, numResults: 6})},
+  {server: 'Tavily', tool: 'tavily_search', input: q => ({query: q, max_results: 6})}
+];
+// Codes that mean "this connector cannot be used here right now": skip to the next one.
+const WEB_SKIP = {server_not_connected: 1, server_not_found: 1, selection_required: 1, not_in_manifest: 1, blocked_by_policy: 1, approval_required: 1, consent_required: 1, needs_reauth: 1};
+let MCP = null, webList = [], webIssue = '', webOn = LS.get('snapdag-web', true) !== false;
+function showWeb() {
+  const b = $('bWeb'); if (!MCP) { b.hidden = true; return; }
+  const on = webOn && webList.length > 0, name = webList.length ? webList[0].server : '';
+  b.hidden = true; b.classList.toggle('on', on); showSource(); b.setAttribute('aria-pressed', String(on));
+  b.title = !webList.length ? '还没有可用的搜索连接器：点击查看怎么开启' : on ? `联网已开启：回答时可以用 ${name} 搜索网页（点击关闭）` : `联网已关闭（点击开启，用 ${name} 搜索）`;
+}
+async function detectWeb() {
+  webList = [];
+  if (MCP) {
+    try {
+      const r = await MCP.listTools(), servers = (r && r.servers) || [];
+      webList = WEB_PROVIDERS.filter(p => servers.some(x => x.server === p.server && x.kind !== 'artifact' && x.authStatus !== 'needs_reauth' && (x.tools || []).some(t => t.name === p.tool)));
+    } catch (e) { webList = []; }
+  }
+  showWeb();
+}
+$('bWeb').addEventListener('click', () => {
+  if (!webList.length) { showDlg('联网搜索使用你在 Claude 里连接的搜索连接器（Parallel Search、Exa、Tavily 任选一个，Parallel Search 不用注册）。在 Claude 对话里说“帮我连接搜索连接器”，或在 claude.ai 设置 → 连接器里添加；连好后点顶部的“刷新连接”。'); return; }
+  webOn = !webOn; LS.set('snapdag-web', webOn); showWeb(); setStatus(webOn ? '已开启联网搜索' : '已关闭联网搜索');
+});
+function webText(res) {
+  let t = '';
+  if (res && Array.isArray(res.content)) t = res.content.filter(b => b && b.type === 'text').map(b => b.text).join('\n\n');
+  if (!t && res && res.payload != null) t = typeof res.payload === 'string' ? res.payload : JSON.stringify(res.payload);
+  t = String(t || '').trim();
+  return !t ? '没有找到结果。' : t.length > 12000 ? t.slice(0, 12000) + '\n…（结果过长，已截断）' : t;
+}
+// A tool Claude can call while answering; each call goes to the viewer's search connector.
+function webTool(signal, onUse) {
+  return {
+    name: 'web_search',
+    description: '搜索网页，返回相关页面的标题、链接和摘录。需要最新信息、具体数据、论文、产品或核实事实时使用。每次一个简短的关键词查询（3–8 个词），需要时可以多次调用。',
+    inputSchema: {type: 'object', properties: {query: {type: 'string', description: '简短的关键词查询'}, goal: {type: 'string', description: '可选：这次搜索想找到什么，一句话'}}, required: ['query']},
+    async execute(input) {
+      const q = String(input && input.query || '').trim().slice(0, 300), goal = String(input && input.goal || '').trim().slice(0, 1000);
+      if (!q) return '搜索失败：query 为空。';
+      while (webList.length) {
+        const p = webList[0]; onUse(q, p.server);
+        try { const out = webText(await MCP.callTool(p.server, p.tool, p.input(q, goal), {signal})); onUse(q, p.server, true); return out; }
+        catch (e) {
+          const code = e && e.code;
+          if (code === 'cancelled') throw Error('用户停止了生成');
+          if (WEB_SKIP[code]) {
+            webIssue = code === 'needs_reauth' ? `${p.server} 需要重新连接（claude.ai 设置 → 连接器）` : code === 'approval_required' || code === 'consent_required' || code === 'not_in_manifest' ? `没有允许页面使用 ${p.server}，这次没能联网；点“刷新连接”后再试` : webIssue;
+            webList.shift(); showWeb(); continue;
+          }
+          return `${p.server} 搜索失败：` + (e && e.message || code || '未知错误') + '。可以换个关键词再试，或不联网直接回答。';
+        }
+      }
+      webIssue = webIssue || '没有可用的搜索连接器，这次没能联网';
+      return '现在没有可用的搜索连接器。请不联网直接回答，并说明哪些信息可能不是最新的。';
+    }
+  };
+}
+const WEB_RULE = '\n\n联网：你可以调用 web_search 搜索网页。问题涉及最新进展、具体数字、论文、产品或你不确定的事实时先搜索，一般 1–3 次，每次用简短的关键词；搜到的内容核对后再用，不要照抄大段原文。用了搜索结果时，在正文最后加一节「### 来源」，每行一个 [标题](https://…) 链接。问题不需要最新信息时不要搜索。';
+
+/* ---------- local Claude: SnapDAG's local server in the Claude desktop app (host:snapdag) ---------- */
+// The server answers with the user's own Claude Code, which brings Claude's built-in web search
+// and page reading. Where it is not reachable (browser, phone, other viewers, server not running)
+// the page asks Claude directly, with the search connector when one is connected. The choice is
+// automatic; 自定义 shows which one answers.
+// A page's tool call carries about 1 MiB in all: the prompt (UTF-8) plus images (base64) stay under 900 KiB.
+const LOCAL = 'host:snapdag', LOCAL_BUDGET = 900 * 1024;
+// Codes that mean this view cannot use the local server now: stop trying until "刷新连接".
+const LOCAL_DOWN = {server_not_connected: 1, server_not_found: 1, not_in_manifest: 1, approval_required: 1, consent_required: 1, blocked_by_policy: 1, capability_disabled: 1, capability_removed: 1, not_granted: 1, selection_required: 1, cancelled: 1, bad_request: 1, transform_error: 1};
+const LOCAL_RULE = '\n\n联网：你可以用 WebSearch 搜索网页、用 WebFetch 阅读网页原文。问题涉及最新进展、具体数字、论文、产品或你不确定的事实时，先查证再回答；查完再动笔，正文里不要描述你的搜索过程。用了网上的信息时，在正文最后加一节「### 来源」，每行一个 [标题](https://…) 链接。问题不需要最新信息时不要搜索。需要配图时（产品外观、论文里的图表、地图等），可以在正文里放网上图片的直链：![说明](https://…)，每个回答最多 3 张，页面会把图片下载保存；这一条取代上面「不要用 ![](网址) 引用网上的图片」的要求。';
+const NO_WEB_RULE = '\n\n用户关掉了联网：只根据上面的内容和你已有的知识回答，可能过时的地方明说。';
+let localOk = false, localNote = '', localGen = 0;
+// webOn (declared with the search connector) is one switch for both paths.
+function localActive() { return !!(MCP && localOk); }
+function showSource() {
+  const el = $('srcInfo'); if (!el) return;
+  el.textContent = localActive() ? '本机 Claude（你电脑上的 Claude Code）' + (webOn ? '，自带联网搜索和网页阅读' : '，不联网')
+    : 'Claude（页面内）' + (!webOn ? '，不联网' : webList.length ? '，用 ' + webList[0].server + ' 联网' : '，没有连接搜索连接器，不能联网');
+  document.querySelectorAll('#segWeb button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.web === '1') === webOn)));
+}
+async function detectLocal() {
+  const gen = ++localGen; let found = false;
+  if (MCP) { try { const r = await MCP.listTools(LOCAL); found = ((r && r.servers) || []).some(x => x.server === LOCAL && (x.tools || []).some(t => t.name === 'start_answer')); } catch (e) { found = false; } }
+  if (gen !== localGen) return;
+  localOk = found; showSource();
+}
+function localOff(msg) { localOk = false; localNote = msg || ''; showSource(); }
+$('segWeb').addEventListener('click', e => {
+  const b = e.target.closest('[data-web]'); if (!b) return;
+  webOn = b.dataset.web === '1'; LS.set('snapdag-web', webOn); showSource();
+  setStatus(webOn ? '已开启：回答时可以联网' : '已关闭：回答时不联网');
+});
+showSource();
+// Web images: fetched by the local server (the page's own CSP blocks remote images), shown as
+// data: URIs, and saved as the page's own images when a local answer is kept.
+const webCache = new Map();
+function localImage(url) {
+  if (!webCache.has(url)) {
+    const p = MCP.callTool(LOCAL, 'fetch_image', {url}, {cache: false}).then(r => { const x = r && r.payload; if (!x || !x.data || !x.media_type) throw {message: '没有拿到图片'}; return x; });
+    p.catch(() => {}); webCache.set(url, p); // a failed address is not retried until the page reloads
+    if (webCache.size > 40) webCache.delete(webCache.keys().next().value);
+  }
+  return webCache.get(url);
+}
+const b64Blob = x => new Blob([Uint8Array.from(atob(x.data), c => c.charCodeAt(0))], {type: x.media_type});
+webImages = root => {
+  if (!localActive()) return;
+  root.querySelectorAll('.wimg:not([data-tried])').forEach(box => {
+    box.dataset.tried = '1';
+    const a = box.querySelector('a');
+    localImage(box.dataset.src).then(x => {
+      if (!box.isConnected) return;
+      const g = new Image(); g.alt = box.dataset.alt || '网页图片'; g.src = 'data:' + x.media_type + ';base64,' + x.data;
+      box.prepend(g); if (a) { a.textContent = '图片来源 ↗'; a.className = 'wnote'; }
+    }).catch(e => {
+      if (!box.isConnected) return;
+      const n = document.createElement('span'); n.className = 'wnote'; n.textContent = '这张网页图片没能加载' + (e && e.message ? '：' + e.message : ''); box.appendChild(n);
+    });
+  });
+};
+keepWebImages = async text => {
+  if (!localActive() || !ASSETS) return text;
+  const urls = [...new Set([...String(text).matchAll(/!\[[^\]]*\]\((https:\/\/[^)\s]+)/g)].map(m => m[1]))].slice(0, 6);
+  if (!urls.length) return text;
+  setStatus('正在保存回答里的网页图片…');
+  for (const u of urls) {
+    try {
+      const x = await localImage(u), f = new File([b64Blob(x)], 'web.' + x.media_type.split('/')[1].replace('jpeg', 'jpg'), {type: x.media_type});
+      const id = (await ASSETS.upload(f)).id;
+      if (blobUrl(id)) text = text.split('](' + u).join('](/_blob/' + id);
+    } catch (e) { /* kept as a web link; shown through the local server while it runs */ }
+  }
+  return text;
+};
+function blobB64(b) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(b); }); }
+// Returns the images, or null when they do not fit in the byte budget (the page then asks Claude directly).
+async function localImages(blobs, budget) {
+  const out = []; let n = 0;
+  for (const b of blobs) {
+    const type = /^image\/(png|jpeg|webp|gif)$/.test(b.type) ? b.type : await sniffImage(b);
+    if (!type) return null;
+    const d = await blobB64(b); n += d.length; if (!d || n > budget) return null;
+    out.push({media_type: type, data: d});
+  }
+  return out;
+}
+// Stored attachments can come back without a type; read it from the file's first bytes.
+async function sniffImage(b) {
+  try {
+    const x = new Uint8Array(await b.slice(0, 12).arrayBuffer()), hex = [...x].map(v => v.toString(16).padStart(2, '0')).join('');
+    if (hex.startsWith('89504e47')) return 'image/png';
+    if (hex.startsWith('ffd8ff')) return 'image/jpeg';
+    if (hex.startsWith('474946')) return 'image/gif';
+    if (hex.startsWith('52494646') && hex.slice(16, 24) === '57454250') return 'image/webp';
+  } catch (e) {}
+  return null;
+}
+const nap = (ms, signal) => new Promise(r => { const t = setTimeout(r, ms); if (signal) signal.addEventListener('abort', () => { clearTimeout(t); r(); }, {once: true}); });
+// Start an answer on the local server and poll it until it finishes. Rejects like SAMPLE does:
+// {code, message, text?} with the partial text kept.
+async function askLocal(prompt, opt, images) {
+  const st = await MCP.callTool(LOCAL, 'start_answer', {prompt, tier: opt.modelTier || 'default', web: webOn, images}, {cache: false});
+  const id = st && st.payload && st.payload.jobId;
+  if (!id) throw {code: 'local_failed', message: '本机服务没有返回任务'};
+  let text = '', act = '', misses = 0, stopped = false;
+  const stop = () => { if (stopped) return; stopped = true; MCP.callTool(LOCAL, 'cancel_answer', {jobId: id}, {cache: false}).catch(() => {}); };
+  opt.signal.addEventListener('abort', stop, {once: true});
+  if (opt.signal.aborted) stop();
+  try {
+    for (let i = 0; ; i++) {
+      await nap(i < 4 ? 350 : 700, opt.signal);
+      if (opt.signal.aborted) throw {code: 'aborted', text};
+      let s;
+      try { s = (await MCP.callTool(LOCAL, 'get_answer', {jobId: id}, {cache: false})).payload; misses = 0; }
+      catch (e) {
+        if (opt.signal.aborted) throw {code: 'aborted', text};
+        // A busy or briefly unreachable bridge: retry a few times before giving up.
+        if (e && !LOCAL_DOWN[e.code] && e.code !== 'tool_error' && ++misses <= 5) { await nap(600 * misses, opt.signal); continue; }
+        stop(); throw {code: e && e.code || 'local_failed', message: e && e.message, text};
+      }
+      if (!s || typeof s !== 'object') continue;
+      if (typeof s.text === 'string' && s.text !== text) { text = s.text; opt.onText({text, delta: ''}); }
+      if (s.activity && s.activity !== act) { act = s.activity; setStatus('本机 Claude ' + act); }
+      if (s.status === 'done') return {text: s.text || text, truncated: false, used: (s.searches || 0) + (s.fetches || 0)};
+      if (s.status === 'cancelled') throw {code: 'aborted', text};
+      if (s.status === 'error') throw {code: 'local_failed', message: s.error || '未知错误', text};
+    }
+  } finally { opt.signal.removeEventListener('abort', stop); }
+}
+
 const MAXP = 3;
 async function ask(question, parentId, reuse) {
   question = String(question || '').trim(); if (!question) return;
-  if (!SAMPLE) { showDlg('当前视图不能向 Claude 提问。请在 claude.ai 里打开 SnapDAG；也可以点“复制到对话”，把这条分支带到 Claude 对话里问。'); return; }
+  if (!SAMPLE) { showDlg('当前视图不能向 Claude 提问。请在 Claude 网页版或桌面版里打开 SnapDAG。'); return; }
   if (Object.values(live).filter(x => x.busy).length >= MAXP) { setStatus(`同时最多 ${MAXP} 个回答，等一个完成再问`); return; }
   const files = reuse ? [] : pend.map(x => x.file); let imIds = [];
   if (files.length && ASSETS) {
@@ -577,24 +804,42 @@ async function ask(question, parentId, reuse) {
   const path = pathTo(parentId);
   const rs = refs.filter(id => id !== parentId && byId(id) && !path.some(x => x.id === id));
   let node;
+  const staleOpts = reuse ? kids(reuse.id).filter(k => k.k === 'o' && !kids(k.id).length).map(k => k.id) : [];
   if (reuse) {
-    for (const k of kids(reuse.id)) if (k.k === 'o') { for (const d of subtree(k.id)) store.delNode(mapId, d); }
     node = {...clean(reuse), id: reuse.id, a: ''};
   } else { node = {id: newId(), p: parentId || null, k: 'q', t: question, a: '', c: Date.now()}; if (rs.length) node.r = rs; if (imIds.length) node.im = imIds; }
   if (files.length) clearPend();
   Object.assign(node, {busy: true, map: mapId, ctrl: new AbortController(), raw: ''});
   live[node.id] = node; refs = []; ui.sel = node.id; ui.draftRoot = false; ui.collapsed = ui.collapsed.filter(x => x !== parentId); saveUi(); editing = false;
-  merge(); focusNode(node.id); setStatus('Claude 正在回答…');
+  merge(); focusNode(node.id); setStatus(localActive() ? '本机 Claude 正在回答…' : 'Claude 正在回答…');
   let last = 0;
   const show = () => { node.a = node.raw.replace(/^\s*标题\s*[:：][^\n]*\n?/, ''); const now = Date.now(); if (now - last > 250) { last = now; updateBusy(node); } };
-  let note = '';
+  let note = '', webUsed = 0, viaLocal = false, localUsed = 0; webIssue = ''; localNote = '';
   try {
     const pk = await gatherImgs(path, node, files);
     const opt = {modelTier: $('tier').value, cache: false, signal: node.ctrl.signal, onText: ({text}) => { node.raw = text; show(); }};
     if (pk.blobs.length) opt.images = pk.blobs;
     imgNums = pk.nums; let prompt; try { prompt = buildPrompt(path, node.t, node.r || [], pk.nums[node.id]); } finally { imgNums = null; }
+    const localPrompt = prompt + (webOn ? LOCAL_RULE : NO_WEB_RULE);
+    if (MCP && webOn && webList.length) { opt.tools = [webTool(node.ctrl.signal, (q, sv, done) => { if (done) webUsed++; else setStatus(`正在用 ${sv} 搜索：${q.slice(0, 40)}`); })]; prompt += WEB_RULE; }
     if (files.length && !imIds.length) note = '\n\n（附带的图片已发给 Claude，但这个视图不能保存图片）';
-    const res = await SAMPLE(prompt, opt);
+    let res = null;
+    const localBytes = new TextEncoder().encode(localPrompt).length;
+    if (localActive() && localBytes < LOCAL_BUDGET) {
+      const imgs = pk.blobs.length ? await localImages(pk.blobs, LOCAL_BUDGET - localBytes) : [];
+      if (!imgs) localNote = '图片太大或格式不支持，本机 Claude 收不下，这次用页面内的 Claude 回答';
+      else {
+        try { res = await askLocal(localPrompt, opt, imgs); viaLocal = true; localUsed = res.used || 0; }
+        catch (e) {
+          if (node.stopped || opt.signal.aborted) throw e;
+          const code = e && e.code, why = e && e.message || code || '未知错误';
+          if (LOCAL_DOWN[code]) localOff(code === 'server_not_connected' ? '本机服务没有运行，这次改用页面内的 Claude 回答' : '本机 Claude 现在不能用（' + why + '），这次改用页面内的 Claude 回答');
+          else localNote = '本机 Claude 没答完（' + why + '），这次改用页面内的 Claude 回答';
+          node.raw = ''; show(); setStatus('改用页面内的 Claude 回答…');
+        }
+      }
+    } else if (localActive()) localNote = '上下文太长，本机 Claude 收不下，这次用页面内的 Claude 回答';
+    if (!res) res = await SAMPLE(prompt, opt);
     node.raw = res.text || node.raw; if (res.truncated) note += '\n\n（回答被截断）';
   } catch (e) {
     if (e && e.text) node.raw = e.text;
@@ -605,24 +850,27 @@ async function ask(question, parentId, reuse) {
       return;
     }
   }
+  if (keepWebImages && !node.stopped) { try { node.raw = await keepWebImages(node.raw); } catch (e) {} }
   let full = node.raw; const tm = full.match(/^\s*标题\s*[:：]\s*(.+)\n/);
   if (tm) { node.s = tm[1].replace(/[*#]/g, '').trim().slice(0, 30); full = full.slice(tm[0].length); }
   const {body, opts} = splitAnswer(full);
   node.a = body + note; node.busy = false;
+  // A new answer replaces the old option nodes; options you already followed up on stay.
+  if (!note) for (const id of staleOpts) store.delNode(mapId, id).catch(() => {});
   const t0 = Date.now(), docs = [[node.id, clean(node)]];
   opts.forEach((o, i) => docs.push([newId(), {p: node.id, k: 'o', t: String(o.title).slice(0, 40), a: String(o.a || ''), c: t0 + i}]));
   const jobs = docs.map(([i, d]) => store.putNode(mapId, i, d));
   if (cur === mapId && DB) for (const [i, d] of docs) dbn[i] = d;
   const mp = {updatedAt: t0}; if (!node.p && maps[mapId] && (!maps[mapId].title || maps[mapId].title === node.t.slice(0, 24)) && node.s && roots().length <= 1) mp.title = node.s;
   jobs.push(store.patchMap(mapId, mp));
-  try { await Promise.all(jobs); delete live[node.id]; setStatus(note.includes('停止') ? '已停止，保留了已生成的部分' : '已保存'); }
+  try { await Promise.all(jobs); delete live[node.id]; setStatus(note.includes('停止') ? '已停止，保留了已生成的部分' : '已保存' + (webUsed ? `（联网搜索 ${webUsed} 次）` : '') + (webIssue ? '；' + webIssue : '') + (viaLocal ? `（本机 Claude${localUsed ? '，联网 ' + localUsed + ' 次' : ''}）` : '') + (localNote ? '；' + localNote : '')); }
   catch (e) { setStatus(failMsg(e) + '（回答还在页面上，刷新前请先下载 Markdown）'); }
   if (cur === mapId) { merge(); requestAnimationFrame(() => { if (N.length <= 8) fit(); else focusNode(node.id); }); }
 }
 function updateBusy(node) {
   if (node.map !== cur) return;
   const d = $('world').querySelector(`.node[data-id="${CSS.escape(node.id)}"] .b`); if (d) d.textContent = plain(node.a);
-  if (ui.sel === node.id && !editing) { const m = $('detail').querySelector('.md'); if (m) { m.innerHTML = md(node.a); if (!node.busy) drawMermaid(m); } }
+  if (ui.sel === node.id && !editing) { const m = $('detail').querySelector('.md'); if (m) { m.innerHTML = md(node.a); if (!node.busy) { drawMermaid(m); if (webImages) webImages(m); } } }
 }
 
 /* ---------- delete / move / undo ---------- */
@@ -667,7 +915,11 @@ function reconnect() {
   setConn('', '正在重新连接'); setStatus('正在重新连接…');
   watchMaps();
   if (cur && cur !== draft) subscribe(cur);
+  detectLocal();
+  detectWeb();
 }
+// Coming back online re-opens the storage listeners on its own.
+window.addEventListener('online', () => { if (DB) reconnect(); });
 $('bRc').addEventListener('click', reconnect);
 function setConn(s, t) { const c = $('conn'); c.className = 'conn' + (s ? ' ' + s : ''); c.title = t || ''; }
 const connOk = () => DB ? (SAMPLE ? setConn('on', '在线：已连接存储和 Claude') : setConn('warn', '只读：不能向 Claude 提问')) : setConn('', '本地模式：只保存在本浏览器');
@@ -749,7 +1001,8 @@ $('findIn').addEventListener('keydown', e => {
 /* ---------- side panel ---------- */
 $('refs').addEventListener('click', e => { const b = e.target.closest('[data-unref]'); if (b) { refs = refs.filter(x => x !== b.dataset.unref); render(); } });
 $('bRef').addEventListener('click', () => { refMode = !refMode; $('bRef').classList.toggle('on', refMode); $('bRef').setAttribute('aria-pressed', String(refMode)); $('bRef').textContent = refMode ? '完成多选' : '触屏多选'; setStatus(refMode ? '触屏多选：点击节点加入或移除附加知识，选完点“完成多选”' : '已完成多选'); });
-$('askForm').addEventListener('submit', e => { e.preventDefault(); const v = $('q').value; if (!v.trim()) return; $('q').value = ''; ask(v, ui.sel); });
+$('askForm').addEventListener('submit', e => { e.preventDefault(); const v = $('q').value; if (!v.trim()) return; $('q').value = ''; saveDraft(); ask(v, ui.sel); });
+$('q').addEventListener('input', saveDraft); window.addEventListener('pagehide', saveDraft);
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('askForm').requestSubmit(); } });
 $('detail').addEventListener('click', e => {
   const n = byId(ui.sel); if (!n) return; const id = e.target.id;
@@ -826,7 +1079,7 @@ $('bCopy').addEventListener('click', async () => {
     if (n.k === 'q' && n.t !== title(n)) out += '> 问题：' + n.t.replace(/\n/g, '\n> ') + '\n\n';
     if (n.im && n.im.length) out += `> 附图 ${n.im.length} 张（在 SnapDAG 里查看）\n\n`;
     if (n.r && n.r.length) out += '> 附加知识：' + n.r.map(r => byId(r) ? title(byId(r)) : '（已删除）').join('、') + '\n\n';
-    if (n.a) out += n.a.replace(/^(#{1,6})\s/gm, (m, h) => '#'.repeat(Math.min(h.length + d + 1, 6)) + ' ') + '\n';
+    if (n.a) out += noBlobMd(n.a).replace(/^(#{1,6})\s/gm, (m, h) => '#'.repeat(Math.min(h.length + d + 1, 6)) + ' ') + '\n';
     kids(n.id).forEach(c => w(c, d + 1));
   };
   roots().forEach(r => w(r, 0));
@@ -875,6 +1128,7 @@ render();
 setStatus('正在连接…');
 (async () => {
   if (!window.claude || !window.claude.use) { connOk(); setStatus('本地模式：内容只保存在本浏览器，不能提问'); $('bAsk').disabled = true; watchMaps(); return; }
+  window.claude.use('mcp').catch(() => null).then(m => { MCP = m; detectLocal(); detectWeb(); });
   const [db, s, dl, as] = await Promise.all(['db', 'sample', 'downloads', 'assets'].map(k => window.claude.use(k).catch(() => null)));
   DB = db; SAMPLE = s; DL = dl; ASSETS = as;
   if (SAMPLE && SAMPLE.limits) { try { const L = await SAMPLE.limits(); IMGLIM = L && L.images && L.images.maxCount ? L.images : null; } catch (e) { IMGLIM = null; } }

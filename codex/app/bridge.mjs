@@ -1,4 +1,4 @@
-import {renderInline,plainText,hydrateImages,setupImageInputs,restoreInput,inputValue,cardImages} from './images.mjs';
+import {renderInline,plainText,exportText,hydrateImages,setupImageInputs,restoreInput,inputValue,cardImages} from './images.mjs';
 import {imageTokens} from '../shared/images.mjs';
 import {App} from '@modelcontextprotocol/ext-apps';
 import {Connection,expiredThread} from './connection.mjs';
@@ -8,11 +8,21 @@ const report=(message,error=false,extra={})=>window.dispatchEvent(new CustomEven
 function status(next,message,error=false,detail=''){link=next;report(message,error,{connection:next,detail});}
 function accept(s){if(!s||s.revision<state.revision)return;state=s;emit();}
 function emit(){for(const l of listeners)l();}
-const transport=new Connection(()=>new App({name:'SnapDAG',version:typeof SNAPDAG_VERSION==='string'?SNAPDAG_VERSION:'dev'},{availableDisplayModes:['fullscreen']},{autoResize:false}),r=>{if(r.structuredContent?.state)accept(r.structuredContent.state);});
+// snapdag_open({mapId,nodeId}) asks the panel to show that map and node.
+let focus=null;
+function onToolInput(p){const a=p?.arguments||{};if(typeof a.mapId==='string'&&a.mapId){focus={mapId:a.mapId,nodeId:typeof a.nodeId==='string'?a.nodeId:null};window.dispatchEvent(new CustomEvent('snapdag-focus',{detail:focus}));}}
+const transport=new Connection(()=>{const app=new App({name:'SnapDAG',version:typeof SNAPDAG_VERSION==='string'?SNAPDAG_VERSION:'dev'},{availableDisplayModes:['fullscreen']},{autoResize:false});app.ontoolinput=onToolInput;return app;},r=>{if(r.structuredContent?.state)accept(r.structuredContent.state);});
+const caps=async()=>(await transport.connect()).getHostCapabilities?.()||{};
 async function call(name,args={}){try{return await transport.call(name,args);}catch(e){if(expiredThread(e))status('expired','聊天连接已失效，请点“重新连接”',true,e.message);throw e;}}
 function nodes(map){return (map?.nodes||[]).map(n=>{const s=streams.get(n.jobId);return {...n,busy:n.status==='pending',a:n.status==='pending'&&s?.text?s.text.replace(/^\s*标题\s*[:：][^\n]*\n?/,''):n.a};});}
-const db={collection(path){return {onSnapshot(fn,onError){const listener=()=>{try{const parts=path.split('/'),items=parts.length===1?state.maps.map(({nodes,...m})=>m):nodes(state.maps.find(m=>m.id===parts[1]));fn({metadata:{fromCache:false},docs:items.map(d=>({id:d.id,data:()=>({...d})}))});}catch(e){onError?.(e);}};listeners.add(listener);listener();return ()=>listeners.delete(listener);}};},doc(path){const parts=path.split('/'),mapId=parts[1],nodeId=parts[3];const write=async(type,data)=>{const old=state.maps.find(m=>m.id===mapId)?.nodes.find(n=>n.id===nodeId);const r=await call('snapdag_write',{ops:[{type:type+(nodeId?'Node':'Map'),mapId,nodeId,data,expectedVersion:nodeId&&old?old.v:undefined}]});accept(r.state);};return {set:d=>write('put',d),update:d=>write('patch',d),delete:()=>write('delete')};}};
-const downloads={async save({filename,data}){const url=URL.createObjectURL(new Blob([data],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}};
+// Writes go out one at a time and in order, so an undo restores parents before their children.
+let writeChain=Promise.resolve();
+const db={collection(path){return {onSnapshot(fn,onError){const listener=()=>{try{const parts=path.split('/'),items=parts.length===1?state.maps.map(({nodes,...m})=>m):nodes(state.maps.find(m=>m.id===parts[1]));fn({metadata:{fromCache:false},docs:items.map(d=>({id:d.id,data:()=>({...d})}))});}catch(e){onError?.(e);}};listeners.add(listener);listener();return ()=>listeners.delete(listener);}};},doc(path){const parts=path.split('/'),mapId=parts[1],nodeId=parts[3];const write=(type,data)=>(writeChain=writeChain.catch(()=>{}).then(async()=>{const old=state.maps.find(m=>m.id===mapId)?.nodes.find(n=>n.id===nodeId);const r=await call('snapdag_write',{ops:[{type:type+(nodeId?'Node':'Map'),mapId,nodeId,data,expectedVersion:nodeId&&old?old.v:undefined}]});accept(r.state);}));return {set:d=>write('put',d),update:d=>write('patch',d),delete:()=>write('delete')};}};
+// Sandboxed panels cannot download directly: ask the host, otherwise save into ~/Downloads through the plugin.
+const downloads={async save({filename,data}){
+  if((await caps()).downloadFile){const r=await (await transport.connect()).downloadFile({contents:[{type:'resource',resource:{uri:'file:///'+encodeURIComponent(filename),mimeType:'text/markdown',text:data}}]});if(r?.isError)throw {code:'declined',message:'已取消下载'};return {};}
+  const r=await call('snapdag_save_download',{filename,text:data});return {savedTo:r.path};
+}};
 function schedule(delay){clearTimeout(timer);if(!stopped)timer=setTimeout(()=>poll(),delay);}
 async function poll(){
   if(stopped||recovery)return;
@@ -21,7 +31,7 @@ async function poll(){
     const r=await call('snapdag_poll',{revision:state.revision,cursors});if(epoch!==pollEpoch||stopped)return;
     if(failures||link==='offline'){failures=0;await reconnect();return;}
     for(const j of r.jobs){const old=streams.get(j.id)||{text:''};if(j.delta)old.text+=j.delta;Object.assign(old,j);streams.set(j.id,old);cursors[j.id]=j.offset;active ||= ['queued','running'].includes(j.status);
-      if(j.status==='running')report(`${j.model||'Codex'} · ${j.effort||'默认'} · 正在回答…`);
+      if(j.status==='running')report(j.activity==='search'?`${j.model||'Codex'} · 正在联网搜索…`:`${j.model||'Codex'} · ${j.effort||'默认'} · 正在回答…`);
       else if(j.error&&!old.reported){report(j.error,j.status==='failed');old.reported=true;}
       else if(j.status==='completed'&&!old.reported){report(`已保存 · ${j.model||'Codex'} · ${((j.metrics?.totalMs||0)/1000).toFixed(1)} 秒`);old.reported=true;}
     }
@@ -55,7 +65,10 @@ function reconnect(){
 }
 async function imageCall(name,args){try{return await call(name,args);}catch(e){if(/unknown tool|not found|not registered|method.*not/i.test(e.message)&&!expiredThread(e))throw Error('图片功能需要新版后台，请退出并重新打开 Codex');throw e;}}
 window.SnapDAG={
- renderInline, plainText, restoreInput, inputValue, cardImages,
+ renderInline, plainText, exportText, restoreInput, inputValue, cardImages,
+ pendingFocus:()=>focus,
+ // Put a branch into the Codex chat when the host allows it; the caller falls back to the clipboard.
+ async sendToChat(text){try{if(!(await caps()).message)return false;const r=await (await transport.connect()).sendMessage({role:'user',content:[{type:'text',text}]});return !r?.isError;}catch{return false;}},
  async openLink(url){const r=await (await transport.connect()).openLink({url});if(r?.isError)throw Error('无法打开链接');},
  hasImages:text=>imageTokens(text).length>0,
  hydrateImages:root=>hydrateImages(root,uri=>imageCall('snapdag_image_read',{uri})),

@@ -1,7 +1,7 @@
 import {Images,maxImageBytes} from './images.mjs';
-import {readFileSync,mkdirSync} from 'node:fs';
+import {readFileSync,mkdirSync,existsSync,writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
-import {join} from 'node:path';
+import {join,basename} from 'node:path';
 import {VERSION} from './version.mjs';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -23,13 +23,20 @@ const appHtml=readFileSync(new URL('./app.html',import.meta.url),'utf8');
 // Chats opened with an earlier version keep their panel working after an update.
 const uiUris=[...new Set([uri,'ui://snapdag/app.html',...['0.1.1','0.1.2','0.1.3','0.1.4','0.1.5','0.1.6'].map(v=>`ui://snapdag/app-v${v}.html`)])];
 for(const [i,resourceUri] of uiUris.entries())registerAppResource(server,`snapdag-ui-${i}`,resourceUri,{},async()=>({contents:[{uri:resourceUri,mimeType:RESOURCE_MIME_TYPE,text:appHtml,_meta:{'openai/ui':{availableDisplayModes:['fullscreen'],preferredDisplayMode:'fullscreen'},ui:{prefersBorder:false,csp:{resourceDomains:['https://fonts.googleapis.com','https://fonts.gstatic.com','https://cdn.jsdelivr.net','data:','blob:']}}}}]}));
-registerAppTool(server,'snapdag_open',{title:'SnapDAG',description:'打开原版 SnapDAG 思维导图，在右侧进行分支提问。回答由后台 Codex 自动生成并保存。',inputSchema:{file:z.object({name:z.string(),resourceUri:z.string()}).optional()},annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},_meta:{ui:{resourceUri:uri},'openai/ui':{entrypoints:[{type:'thread'},{type:'file',extensions:['.snapdag']}]}}},safe(()=>({state:store.snapshot()})));
+registerAppTool(server,'snapdag_open',{title:'SnapDAG',description:'打开 SnapDAG 思维导图面板，在里面沿分支提问，回答由后台 Codex 生成并自动保存。刚载入或写回导图后，传入 mapId（可加 nodeId）直接显示那张导图和节点。',inputSchema:{file:z.object({name:z.string(),resourceUri:z.string()}).optional(),mapId:z.string().optional().describe('要显示的导图 id'),nodeId:z.string().optional().describe('要选中的节点 id')},annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},_meta:{ui:{resourceUri:uri},'openai/ui':{entrypoints:[{type:'thread'},{type:'file',extensions:['.snapdag']}]}}},safe(()=>({state:store.snapshot()})));
 const tool=(name,description,inputSchema,fn)=>registerAppTool(server,name,{description,inputSchema,annotations:{readOnlyHint:['snapdag_snapshot','snapdag_poll','snapdag_models'].includes(name),destructiveHint:name==='snapdag_write',openWorldHint:name==='snapdag_start'},_meta:{ui:{visibility:name==='snapdag_snapshot'?['app','model']:['app']}}},safe(fn));
 tool('snapdag_snapshot','读取导图状态',{},()=>({state:store.snapshot()}));
 tool('snapdag_image_upload','保存用户选择或粘贴的图片',{data:z.string().max(Math.ceil(maxImageBytes/3)*4)},({data})=>images.upload(data));
 registerAppTool(server,'snapdag_image_read',{description:'读取已保存的图片附件',inputSchema:{uri:z.string()},annotations:{readOnlyHint:true,openWorldHint:false},_meta:{ui:{visibility:['app']}}},async({uri})=>{try{return {content:[{type:'text',text:'图片已读取'}],structuredContent:await images.readImage(uri)};}catch(e){return {isError:true,content:[{type:'text',text:e.message}]};}});
 server.registerTool('snapdag_store_image',{description:'用户要求将含图片的对话载入导图时，持久保存已提供的本地生成图或上传图，返回用于 Markdown 的 snapdag-asset URI。',inputSchema:{path:z.string()},annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},safe(({path})=>images.importPath(path)));
 
+// Markdown export when the host cannot download: saved into ~/Downloads (or the data folder).
+tool('snapdag_save_download','把导出的 Markdown 保存到下载文件夹',{filename:z.string().max(200),text:z.string().max(20*1024*1024)},({filename,text})=>{
+  const folder=existsSync(join(homedir(),'Downloads'))?join(homedir(),'Downloads'):join(dir,'exports');mkdirSync(folder,{recursive:true});
+  const base=(basename(filename).replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').replace(/\.md$/i,'')||'SnapDAG').slice(0,120);
+  let path=join(folder,base+'.md');for(let i=1;existsSync(path);i++)path=join(folder,`${base} (${i}).md`);
+  writeFileSync(path,text,{flag:'wx',mode:0o600});return {path};
+});
 tool('snapdag_write','原子保存导图编辑',{ops:z.array(z.object({type:z.enum(['putMap','patchMap','deleteMap','putNode','patchNode','deleteNode']),mapId:z.string(),nodeId:z.string().optional(),data:z.record(z.unknown()).optional(),expectedVersion:z.number().optional()})).max(1000)},({ops})=>({state:store.mutate(ops)}));
 tool('snapdag_start','异步生成分支答案',{mapId:z.string(),nodeId:z.string(),parentId:z.string().nullable().optional(),question:z.string().min(1).max(100000),refs:z.array(z.string()).max(200).optional(),tier:z.enum(['quick','default','complex']).optional(),model:z.string().nullable().optional(),reuseId:z.string().nullable().optional()},args=>jobs.start(args));
 tool('snapdag_poll','读取回答增量',{revision:z.number().optional(),cursors:z.record(z.number().int().min(0)).optional()},({revision,cursors})=>jobs.poll(revision,cursors));

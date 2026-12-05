@@ -36,11 +36,13 @@ Then restart the Codex app. In any chat, say **“Open SnapDAG”** to open the 
 - **Borrow from other branches.** ⌘/Ctrl-click other nodes to add them as extra context. Only their own content is sent, not their whole branch.
 - **Options become nodes.** When an answer has 2–6 parallel options, each becomes its own node you can follow up on.
 - **Stop, regenerate, edit.** Stop keeps what was written so far. Regenerate replaces the old option nodes, except ones you have already followed up on.
-- **Images.** Paste a screenshot or click **图片** to attach PNG, JPEG, GIF or WebP (up to 8 MB each); they wait in a tray under the box until you send. Images in the question, along the path and in references are sent to Codex, up to 8 per question; the nearest ones go first. Click any image to see it large.
+- **Images.** Paste or drop a screenshot, or choose **图片** (Image) from the **+** at the left of the question box, to attach PNG, JPEG, GIF or WebP (up to 8 MB each); they wait in a tray under the box until you send. Images in the question, along the path and in references are sent to Codex, up to 8 per question; the nearest ones go first. Click any image to see it large. When a chat is loaded into a map, its images are kept with the matching nodes too.
 - **Links and web images.** Links in answers open in your browser. Web images in answers are downloaded by the plugin (public HTTPS addresses only, up to 8 MB) and kept with your attachments.
 - **Diagrams.** Answers can include Mermaid or SVG diagrams, drawn right in the panel.
 - **Model and depth.** Pick a model under **自定义 → 回答模型**. 快速 / 标准 / 深入 map to low / your Codex default / high reasoning effort. The status bar shows the model and effort actually used.
-- **Download** any map as Markdown.
+- **Bring a branch to the chat.** Choose **带到对话** (Bring to chat) from the **+** menu to send the branch and your question into the Codex chat, where Codex can also read files and run code. Say “write it back” and the answer lands under that node.
+- **Download** any map as Markdown (saved to your Downloads folder if Codex cannot download from the panel).
+- **Drafts** you have not sent yet are kept per map.
 
 Long branches are compressed the same way the panel says: once the path passes about 24,000 characters, earlier answers are cut to their first 500 characters and the two nearest steps stay complete.
 
@@ -66,7 +68,7 @@ Set `SNAPDAG_DATA_DIR` before running the installer to use another folder. To ba
 ## ⚠️ Known limitations
 
 - Only tested on macOS. The launcher is a shell script, so Windows is not supported yet.
-- At most three answers run at the same time in one Codex window.
+- At most three answers run at the same time in one Codex window. An answer with no progress for 10 minutes is stopped and keeps what it wrote.
 - If the panel shows "thread not found", close the map and open it again from the chat.
 
 ## 🩺 Troubleshooting
@@ -80,7 +82,7 @@ Set `SNAPDAG_DATA_DIR` before running the installer to use another folder. To ba
 
 ```sh
 npm ci
-npm run sync-ui   # copy ../claude/skills/snapdag/app/index.html into app/upstream.html
+npm run sync-ui   # copy ../claude/src/snapdag/app/index.html into app/upstream.html
 npm run build     # regenerate dist/
 npm test
 ```

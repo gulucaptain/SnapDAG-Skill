@@ -2,6 +2,8 @@
 // node-card thumbnails, the large-image viewer, and picking/pasting images.
 import {renderInline, imageTokens, stripImages, imageHtml, safeUrl, escapeHtml, plainText} from '../shared/images.mjs';
 export {renderInline, plainText};
+// Downloaded Markdown cannot open snapdag-asset:// links: name the image instead.
+export const exportText = s => { let t = String(s || ''); for (const x of imageTokens(t).reverse()) t = t.slice(0, x.start) + '〔图片：' + (x.alt || '图片') + '〕' + t.slice(x.end); return t; };
 
 const cache = new Map(), trays = new WeakMap();
 let api;

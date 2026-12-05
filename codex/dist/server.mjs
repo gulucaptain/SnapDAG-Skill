@@ -19173,9 +19173,9 @@ var Images = class {
 };
 
 // server/index.mjs
-import { readFileSync as readFileSync2, mkdirSync as mkdirSync4 } from "node:fs";
+import { readFileSync as readFileSync2, mkdirSync as mkdirSync4, existsSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir } from "node:os";
-import { join as join4 } from "node:path";
+import { join as join4, basename } from "node:path";
 
 // node_modules/zod/v3/external.js
 var external_exports = {};
@@ -29381,7 +29381,7 @@ function parseAnswer(text) {
   const body = [], options = [];
   let current = null;
   for (const line of text.split("\n")) {
-    const m2 = line.match(/^#{2,4}\s*方案\s*[:：]\s*(.+?)\s*$/);
+    const m2 = line.match(/^#{2,4}\s*(?:\*\*)?\s*(?:方案|方向|选项|思路|路线)\s*(?:[一二三四五六七八九十]+|\d+|[A-Za-z])?\s*[:：]\s*(.+?)\s*$/);
     if (m2) {
       current = { title: m2[1].replace(/\*\*/g, ""), lines: [] };
       options.push(current);
@@ -29409,9 +29409,11 @@ var Jobs = class {
     codex2.on("closed", (e) => {
       for (const j2 of this.running.values()) this.finish(j2, "failed", e.message);
     });
+    this.idleMs = Number(process.env.SNAPDAG_IDLE_MS) || 10 * 60 * 1e3;
     this.cancelTimer = setInterval(() => {
       try {
         this.watchCancels();
+        this.watchIdle();
       } catch {
       }
     }, 500);
@@ -29485,7 +29487,9 @@ var Jobs = class {
 \u3010\u6240\u9009\u8DEF\u5F84\u4E0E\u9644\u52A0\u77E5\u8BC6${compressedSteps ? `\uFF08\u8F83\u8FDC\u7684 ${compressedSteps} \u6B65\u56DE\u7B54\u5DF2\u538B\u7F29\uFF09` : ""}\u3011
 ${JSON.stringify(context)}${imageNote}
 \u3010\u5F53\u524D\u95EE\u9898\u3011
-${job.question}`;
+${job.question}
+
+\u3010\u8F93\u51FA\u683C\u5F0F\uFF0C\u5FC5\u987B\u9075\u5B88\u3011\u7B2C\u4E00\u884C\u5199\u300C\u6807\u9898\uFF1Axxx\u300D\uFF08\u4E0D\u8D85\u8FC7 16 \u5B57\uFF09\u3002\u5982\u679C\u56DE\u7B54\u91CC\u6709 2\u20136 \u4E2A\u5F7C\u6B64\u5E76\u5217\u3001\u503C\u5F97\u5206\u522B\u6DF1\u5165\u7684\u65B9\u6848\u6216\u65B9\u5411\uFF0C\u6BCF\u4E2A\u5355\u72EC\u6210\u8282\uFF0C\u8282\u6807\u9898\u884C\u4E25\u683C\u5199\u6210\u300C### \u65B9\u6848\uFF1A\u65B9\u6848\u540D\u300D\uFF08\u65B9\u6848\u540D\u4E0D\u8D85\u8FC7 14 \u5B57\uFF0C\u4E0D\u8981\u7F16\u53F7\uFF09\uFF0C\u8282\u5185\u5199\u5B8C\u6574\u5185\u5BB9\uFF1B\u6240\u6709\u65B9\u6848\u4E4B\u540E\u7528\u300C### \u5EFA\u8BAE\u300D\u5199\u603B\u4F53\u5EFA\u8BAE\u3002\u6CA1\u6709\u5E76\u5217\u65B9\u6848\u65F6\u6B63\u5E38\u4F5C\u7B54\uFF0C\u4E0D\u8981\u7528\u300C### \u65B9\u6848\uFF1A\u300D\u3002\u8FD9\u4E9B\u65B9\u6848\u4F1A\u88AB\u81EA\u52A8\u62C6\u6210\u5BFC\u56FE\u91CC\u7684\u5B50\u8282\u70B9\u3002`;
     const result2 = await this.codex.rpc("turn/start", { threadId: job.threadId, input: [{ type: "text", text: input, text_elements: [] }, ...imageInput], effort: job.effort });
     job.turnId = result2.turn.id;
     if (job.status === "cancelled") await this.codex.rpc("turn/interrupt", { threadId: job.threadId, turnId: job.turnId }).catch(() => {
@@ -29494,6 +29498,10 @@ ${job.question}`;
   event({ method, params: p2 = {} }) {
     const j2 = this.byThread.get(p2.threadId);
     if (!j2 || !["queued", "running"].includes(j2.status)) return;
+    j2.lastActivity = Date.now();
+    const type = String(p2.item?.type || "");
+    if (method === "item/started" && /search/i.test(type)) j2.activity = "search";
+    if (method === "item/completed" && /search/i.test(type)) j2.activity = null;
     if (method === "turn/started") {
       j2.turnId = p2.turn.id;
     }
@@ -29503,6 +29511,7 @@ ${job.question}`;
     }
     if (method === "item/agentMessage/delta") {
       if (j2.itemPhase === "commentary") return;
+      j2.activity = null;
       j2.text += p2.delta || "";
       j2.metrics.firstTextMs ??= Date.now() - j2.createdAt;
       if (Date.now() - (j2.lastFlush || 0) > 120) {
@@ -29528,7 +29537,8 @@ ${job.question}`;
       this.store.transaction((s) => {
         const m2 = s.maps.find((m3) => m3.id === j2.mapId), n = m2?.nodes.find((n2) => n2.id === j2.nodeId);
         if (!n || n.jobId !== j2.id) return;
-        n.a = parsed.answer || j2.priorAnswer || "";
+        const note = status === "cancelled" ? "\uFF08\u5DF2\u505C\u6B62\u751F\u6210\uFF09" : status === "completed" ? "" : `\uFF08\u56DE\u7B54\u4E2D\u65AD${error40 ? "\uFF1A" + error40 : ""}\uFF09`;
+        n.a = parsed.answer ? parsed.answer + (note ? "\n\n" + note : "") : j2.priorAnswer || (note ? note + (status === "cancelled" ? "" : "\u53EF\u4EE5\u70B9\u201C\u91CD\u65B0\u56DE\u7B54\u201D\u518D\u8BD5\u4E00\u6B21\u3002") : "");
         if (parsed.s) n.s = parsed.s;
         n.status = status === "completed" ? "answered" : status;
         n.v = Date.now();
@@ -29583,13 +29593,22 @@ ${job.question}`;
     this.finish(j2, "cancelled", "\u7528\u6237\u505C\u6B62");
     return j2;
   }
+  // An answer with no progress for a long time is stopped, keeping what was written.
+  watchIdle() {
+    const now = Date.now();
+    for (const j2 of [...this.running.values()]) if (["queued", "running"].includes(j2.status) && now - (j2.lastActivity || j2.createdAt) > this.idleMs) {
+      if (j2.threadId && j2.turnId) this.codex.rpc("turn/interrupt", { threadId: j2.threadId, turnId: j2.turnId }).catch(() => {
+      });
+      this.finish(j2, "interrupted", `\u56DE\u7B54\u8D85\u8FC7 ${Math.round(this.idleMs / 6e4)} \u5206\u949F\u6CA1\u6709\u65B0\u8FDB\u5C55\uFF0C\u5DF2\u505C\u6B62\u5E76\u4FDD\u7559\u5DF2\u751F\u6210\u7684\u90E8\u5206\uFF0C\u53EF\u4EE5\u91CD\u65B0\u56DE\u7B54`);
+    }
+  }
   watchCancels() {
     for (const id of this.running.keys()) if (this.store.takeCancel(id)) this.cancel(id).catch(() => {
     });
   }
   poll(revision, cursors = {}) {
     const state = this.store.snapshot(), recent = this.store.allJobs().filter((j2) => ["queued", "running"].includes(j2.status) || j2.completedAt > Date.now() - 12e4 || Object.hasOwn(cursors, j2.id));
-    return { revision: state.revision, state: state.revision !== revision ? state : void 0, jobs: recent.map((j2) => ({ id: j2.id, nodeId: j2.nodeId, mapId: j2.mapId, status: j2.status, error: j2.error, delta: j2.text.slice(cursors[j2.id] || 0), offset: j2.text.length, model: j2.model, effort: j2.effort, metrics: j2.metrics })) };
+    return { revision: state.revision, state: state.revision !== revision ? state : void 0, jobs: recent.map((j2) => ({ id: j2.id, nodeId: j2.nodeId, mapId: j2.mapId, status: j2.status, error: j2.error, activity: this.running.get(j2.id)?.activity || null, delta: j2.text.slice(cursors[j2.id] || 0), offset: j2.text.length, model: j2.model, effort: j2.effort, metrics: j2.metrics })) };
   }
   close() {
     clearInterval(this.cancelTimer);
@@ -29618,7 +29637,7 @@ var safe = (fn) => async (args) => {
 var appHtml = readFileSync2(new URL("./app.html", import.meta.url), "utf8");
 var uiUris = [.../* @__PURE__ */ new Set([uri, "ui://snapdag/app.html", ...["0.1.1", "0.1.2", "0.1.3", "0.1.4", "0.1.5", "0.1.6"].map((v2) => `ui://snapdag/app-v${v2}.html`)])];
 for (const [i, resourceUri] of uiUris.entries()) N3(server, `snapdag-ui-${i}`, resourceUri, {}, async () => ({ contents: [{ uri: resourceUri, mimeType: p, text: appHtml, _meta: { "openai/ui": { availableDisplayModes: ["fullscreen"], preferredDisplayMode: "fullscreen" }, ui: { prefersBorder: false, csp: { resourceDomains: ["https://fonts.googleapis.com", "https://fonts.gstatic.com", "https://cdn.jsdelivr.net", "data:", "blob:"] } } } }] }));
-K3(server, "snapdag_open", { title: "SnapDAG", description: "\u6253\u5F00\u539F\u7248 SnapDAG \u601D\u7EF4\u5BFC\u56FE\uFF0C\u5728\u53F3\u4FA7\u8FDB\u884C\u5206\u652F\u63D0\u95EE\u3002\u56DE\u7B54\u7531\u540E\u53F0 Codex \u81EA\u52A8\u751F\u6210\u5E76\u4FDD\u5B58\u3002", inputSchema: { file: external_exports.object({ name: external_exports.string(), resourceUri: external_exports.string() }).optional() }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }, _meta: { ui: { resourceUri: uri }, "openai/ui": { entrypoints: [{ type: "thread" }, { type: "file", extensions: [".snapdag"] }] } } }, safe(() => ({ state: store.snapshot() })));
+K3(server, "snapdag_open", { title: "SnapDAG", description: "\u6253\u5F00 SnapDAG \u601D\u7EF4\u5BFC\u56FE\u9762\u677F\uFF0C\u5728\u91CC\u9762\u6CBF\u5206\u652F\u63D0\u95EE\uFF0C\u56DE\u7B54\u7531\u540E\u53F0 Codex \u751F\u6210\u5E76\u81EA\u52A8\u4FDD\u5B58\u3002\u521A\u8F7D\u5165\u6216\u5199\u56DE\u5BFC\u56FE\u540E\uFF0C\u4F20\u5165 mapId\uFF08\u53EF\u52A0 nodeId\uFF09\u76F4\u63A5\u663E\u793A\u90A3\u5F20\u5BFC\u56FE\u548C\u8282\u70B9\u3002", inputSchema: { file: external_exports.object({ name: external_exports.string(), resourceUri: external_exports.string() }).optional(), mapId: external_exports.string().optional().describe("\u8981\u663E\u793A\u7684\u5BFC\u56FE id"), nodeId: external_exports.string().optional().describe("\u8981\u9009\u4E2D\u7684\u8282\u70B9 id") }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }, _meta: { ui: { resourceUri: uri }, "openai/ui": { entrypoints: [{ type: "thread" }, { type: "file", extensions: [".snapdag"] }] } } }, safe(() => ({ state: store.snapshot() })));
 var tool = (name, description, inputSchema, fn) => K3(server, name, { description, inputSchema, annotations: { readOnlyHint: ["snapdag_snapshot", "snapdag_poll", "snapdag_models"].includes(name), destructiveHint: name === "snapdag_write", openWorldHint: name === "snapdag_start" }, _meta: { ui: { visibility: name === "snapdag_snapshot" ? ["app", "model"] : ["app"] } } }, safe(fn));
 tool("snapdag_snapshot", "\u8BFB\u53D6\u5BFC\u56FE\u72B6\u6001", {}, () => ({ state: store.snapshot() }));
 tool("snapdag_image_upload", "\u4FDD\u5B58\u7528\u6237\u9009\u62E9\u6216\u7C98\u8D34\u7684\u56FE\u7247", { data: external_exports.string().max(Math.ceil(maxImageBytes / 3) * 4) }, ({ data }) => images.upload(data));
@@ -29630,6 +29649,15 @@ K3(server, "snapdag_image_read", { description: "\u8BFB\u53D6\u5DF2\u4FDD\u5B58\
   }
 });
 server.registerTool("snapdag_store_image", { description: "\u7528\u6237\u8981\u6C42\u5C06\u542B\u56FE\u7247\u7684\u5BF9\u8BDD\u8F7D\u5165\u5BFC\u56FE\u65F6\uFF0C\u6301\u4E45\u4FDD\u5B58\u5DF2\u63D0\u4F9B\u7684\u672C\u5730\u751F\u6210\u56FE\u6216\u4E0A\u4F20\u56FE\uFF0C\u8FD4\u56DE\u7528\u4E8E Markdown \u7684 snapdag-asset URI\u3002", inputSchema: { path: external_exports.string() }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } }, safe(({ path }) => images.importPath(path)));
+tool("snapdag_save_download", "\u628A\u5BFC\u51FA\u7684 Markdown \u4FDD\u5B58\u5230\u4E0B\u8F7D\u6587\u4EF6\u5939", { filename: external_exports.string().max(200), text: external_exports.string().max(20 * 1024 * 1024) }, ({ filename, text }) => {
+  const folder = existsSync(join4(homedir(), "Downloads")) ? join4(homedir(), "Downloads") : join4(dir, "exports");
+  mkdirSync4(folder, { recursive: true });
+  const base = (basename(filename).replace(/[\\/:*?"<>|\x00-\x1f]/g, "-").replace(/\.md$/i, "") || "SnapDAG").slice(0, 120);
+  let path = join4(folder, base + ".md");
+  for (let i = 1; existsSync(path); i++) path = join4(folder, `${base} (${i}).md`);
+  writeFileSync2(path, text, { flag: "wx", mode: 384 });
+  return { path };
+});
 tool("snapdag_write", "\u539F\u5B50\u4FDD\u5B58\u5BFC\u56FE\u7F16\u8F91", { ops: external_exports.array(external_exports.object({ type: external_exports.enum(["putMap", "patchMap", "deleteMap", "putNode", "patchNode", "deleteNode"]), mapId: external_exports.string(), nodeId: external_exports.string().optional(), data: external_exports.record(external_exports.unknown()).optional(), expectedVersion: external_exports.number().optional() })).max(1e3) }, ({ ops }) => ({ state: store.mutate(ops) }));
 tool("snapdag_start", "\u5F02\u6B65\u751F\u6210\u5206\u652F\u7B54\u6848", { mapId: external_exports.string(), nodeId: external_exports.string(), parentId: external_exports.string().nullable().optional(), question: external_exports.string().min(1).max(1e5), refs: external_exports.array(external_exports.string()).max(200).optional(), tier: external_exports.enum(["quick", "default", "complex"]).optional(), model: external_exports.string().nullable().optional(), reuseId: external_exports.string().nullable().optional() }, (args) => jobs.start(args));
 tool("snapdag_poll", "\u8BFB\u53D6\u56DE\u7B54\u589E\u91CF", { revision: external_exports.number().optional(), cursors: external_exports.record(external_exports.number().int().min(0)).optional() }, ({ revision, cursors }) => jobs.poll(revision, cursors));

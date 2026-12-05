@@ -55,7 +55,9 @@ You use SnapDAG from your chat with Claude or Codex. There are two ways in:
 
 You can also start with a question: *“Use SnapDAG to research X”*. The agent answers it in the chat first, then makes that answer the root of a new map.
 
-**Need the web?** In the Codex edition, answers can search the web on their own. In the Claude edition, questions asked inside SnapDAG can’t browse: click **Copy to chat**, ask your agent with web search and files, then say *“write it back”* — the answer lands under the node you started from.
+**Need the web?** In the Codex edition, answers can search the web on their own. In the Claude edition, with the [local server](claude/README.md) installed in the Claude desktop app, your own Claude Code answers, with Claude's built-in search and page reading. On the web, on phones, or without the local server, answers search through a search connector you connect in Claude (Parallel Search, Exa or Tavily; Parallel Search needs no account): ask your agent to *“connect a search connector”*, then click **Reconnect** at the top right of the page. The web switch lives under **Customize**. For files or other tools, ask your agent in the chat, then say *“write it back”*: the answer lands under the right node.
+
+**Images?** Attach them with the **+** at the left of the question box, or paste a screenshot. When a chat is loaded into a map or an answer is written back, the chat's images (yours, and the ones the AI made or showed) go to the matching nodes. Web images in answers show too: the Codex edition downloads them through the plugin; the Claude edition downloads and keeps them through the local server, and without it shows a box that opens the original.
 
 ## ✨ What you can do
 
@@ -80,7 +82,7 @@ SnapDAG comes in two editions with the same map. Pick the one for the app you us
 | | Claude edition | Codex edition |
 |---|---|---|
 | Runs in | Claude, as an artifact | Codex desktop app, as a plugin |
-| Answers from | your Claude account | your signed-in Codex account, with web search |
+| Answers from | your Claude account, with web search through your search connector; in the desktop app with the local server, your own Claude Code with built-in web search | your signed-in Codex account, with web search |
 | Maps saved in | Claude’s artifact storage | `~/.snapdag/` on your computer |
 | Folder | [`claude/`](claude) | [`codex/`](codex) |
 
@@ -106,6 +108,12 @@ cp -r claude/skills/snapdag <your-agent-skills-dir>/
 For a chat app that installs skills from a file, zip the `claude/skills/snapdag` folder and upload it.
 
 Then tell Claude *“Open SnapDAG”*. The first time, Claude publishes your own copy of the app (the skill folder carries it in `app/index.html`) and gives you the link; after that it reuses that page. The app needs Claude on the web or desktop, where artifacts can store data and ask Claude.
+
+To have your own Claude Code answer in the desktop app (built-in web search, web images), also install the local server (Node.js 20+ and a signed-in Claude Code), then quit and reopen the Claude desktop app. Details in [claude/README.md](claude/README.md).
+
+```bash
+cd SnapDAG-Skill/claude && node scripts/install.mjs
+```
 
 **Codex edition.** Needs macOS, Node.js 22.13+ and the Codex CLI signed in. Then restart Codex and choose SnapDAG in a chat. Details in [codex/README.md](codex/README.md).
 
@@ -138,23 +146,24 @@ cd SnapDAG-Skill/codex && node scripts/install.mjs
 
 ```
 SnapDAG/
-├── claude/skills/snapdag/
-│   ├── SKILL.md                  the agent skill
-│   └── app/index.html            the Claude edition app, a single HTML file
+├── claude/                       the Claude edition (see claude/README.md)
+│   ├── skills/snapdag/           the skill that ships: SKILL.md + app/index.html (built)
+│   ├── src/snapdag/              sources of the skill and the app
+│   └── server/                   the optional local server (Claude desktop app)
 ├── codex/                        the Codex edition plugin (see codex/README.md)
 ├── assets/                       images and the demo video
 └── LICENSE
 ```
 
-The Codex edition builds its panel from `claude/skills/snapdag/app/index.html` and swaps only the platform layer: maps go to a local SQLite file and answers come from the Codex App Server.
+The Codex edition builds its panel from `claude/src/snapdag/app/index.html` and swaps only the platform layer: maps go to a local SQLite file and answers come from the Codex App Server.
 
-`app/index.html` is the hosted app. It uses four capabilities from its host: `db` to store maps, `sample` to ask the model (with images), `assets` to keep the images you attach, and `downloads` to save Markdown. Opened directly in a browser, it runs in local mode: you can browse and download, maps stay in that browser, and asking is off.
+`app/index.html` is the hosted app. It uses five capabilities from its host: `db` to store maps, `sample` to ask the model (with images), `assets` to keep images, `downloads` to save Markdown, and `mcp` to reach the local server `host:snapdag` (Claude desktop app) or search the web through the viewer's own search connector (Parallel Search, Exa or Tavily). Opened directly in a browser, it runs in local mode: you can browse and download, maps stay in that browser, and asking is off.
 
 Maps live in the host’s document database, one document per node, so parallel answers never overwrite each other:
 
 ```
 maps/<mapId>                 {title, createdAt, updatedAt, origin}
-maps/<mapId>/nodes/<nodeId>  {p, k, t, a, s, r, c}
+maps/<mapId>/nodes/<nodeId>  {p, k, t, a, s, r, im, c}
 ```
 
 | Field | Meaning |
@@ -165,14 +174,14 @@ maps/<mapId>/nodes/<nodeId>  {p, k, t, a, s, r, c}
 | `a` | Markdown body |
 | `s` | Short title of a question node |
 | `r` | Ids of nodes used as extra knowledge |
-| `im` | Claude edition: ids of images attached to the question (the Codex edition keeps images as `snapdag-asset://` links inside the Markdown) |
+| `im` | Claude edition: ids of images attached to the question. Images in answers sit in the body as `/_blob/<id>` and show as images (the Codex edition keeps images as `snapdag-asset://` links inside the Markdown) |
 | `c` | Creation time in ms; siblings are ordered by it |
 
 </details>
 
 ## 🔒 Privacy: where your maps live
 
-**Claude edition:** your maps are visible only to you. If you share SnapDAG from the Share menu, anyone who can open it can read every map in it.
+**Claude edition:** your maps are visible only to you. If you share SnapDAG from the Share menu, anyone who can open it can read every map in it. When Claude in the page searches the web, queries go to the search connector you chose; with the local server, answers and searches use your own Claude Code account.
 
 **Codex edition:** maps stay on your computer in `~/.snapdag/`. Only the branch you ask about, and any images in it, are sent to Codex with each question.
 
@@ -182,6 +191,8 @@ maps/<mapId>/nodes/<nodeId>  {p, k, t, a, s, r, c}
 - [x] Agent skill: load a chat, start from the first question, write answers back
 - [x] Codex edition: desktop plugin, maps saved on your computer, answers with web search
 - [x] Images in questions, diagrams in answers
+- [x] Claude edition local server: your own Claude Code answers, with web search and web images
+- [x] Images from the chat come along when a chat is loaded into a map
 - [x] Open-source release (MIT)
 - [ ] A privacy reminder before sharing
 - [ ] Codex edition on Windows and Linux

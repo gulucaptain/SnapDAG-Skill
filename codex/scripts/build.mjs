@@ -1,5 +1,5 @@
 // Builds the Codex edition from the Claude edition's single-file app.
-// app/upstream.html is a copy of ../claude/skills/snapdag/app/index.html. This script swaps only the
+// app/upstream.html is a copy of ../claude/src/snapdag/app/index.html. This script swaps only the
 // platform layer (storage, asking, stopping, reconnecting, image attachments) and keeps
 // the original layout, styles and graph interactions.
 import {build} from 'esbuild';
@@ -35,15 +35,53 @@ replace("$('eS').value = isQ ? (n.s || '') : n.t; if (isQ) $('eT').value = n.t; 
 replace("const s = $('eS').value.trim(), a = $('eA').value, t = isQ ? $('eT').value.trim() : s;", "const s = $('eS').value.trim(), a = inputRaw('eA'), t = isQ ? inputRaw('eT').trim() : s;");
 replace("const v = $('q').value; if (!v.trim()) return; $('q').value = '';", "const v = inputRaw('q'); if (!v.trim()) return; restoreRaw('q','');");
 replace('<label for="eA">内容（Markdown）</label>', '<label for="eA">内容</label><button class="btn" type="button" data-add-image="eA">添加图片</button>');
-// The upstream image button needs the Claude assets capability; this edition uploads through the plugin.
-replace('<button class="btn" id="bImg" type="button" hidden', '<button class="btn" type="button" data-add-image="q" title="添加图片：也可以直接粘贴截图">图片</button><button class="btn" id="bImg" type="button" hidden');
-replace("$('refs').addEventListener('click'", "window.SnapDAG.setupImages?.();\nwindow.addEventListener('snapdag-image-status',e=>setStatus(e.detail));\n$('refs').addEventListener('click'");
+const PLUS_MENU = `{ const pb = $('bPlus'), pm = $('plusMenu');
+  const open = on => { pm.hidden = !on; pb.setAttribute('aria-expanded', String(on)); if (on) $('miImg').focus(); };
+  pb.addEventListener('click', e => { e.stopPropagation(); open(pm.hidden); });
+  $('miImg').addEventListener('click', () => open(false));
+  $('miChat').addEventListener('click', () => { open(false); $('bChat').click(); });
+  document.addEventListener('pointerdown', e => { if (!pm.hidden && !e.target.closest('.plusWrap')) open(false); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pm.hidden) { open(false); pb.focus(); } });
+}`;
 
-// ---------- answers come back into the map directly, so there is no copy-to-chat ----------
-const copyButton = html.match(/^[ \t]*<button\b[^>]*id="bChat"[^>]*>[^<]*<\/button>\r?\n/m);
-if (!copyButton) throw Error('Copy-to-chat button not found');
-replace(copyButton[0], '');
-cut("$('bChat').addEventListener('click', async () => {", '/* ---------- maps popover ---------- */');
+// ---------- question bar: the same "+" menu as the Claude edition (../claude/scripts/page.mjs) ----------
+// The upstream image button needs the Claude assets capability; this edition uploads through the plugin.
+// "带到对话" moves into the menu too, so the bar is just +, depth and 提问.
+const ICON_IMG = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="7.5" cy="8" r="1.6" fill="currentColor"/><path d="M3.5 15l4.5-4.5 3 3 2.5-2.5 3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+const ICON_CHAT = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+replace('</head>', `<style id="snapdag-plus-style">
+.plusWrap{position:relative;display:inline-flex}
+.btn.plus{width:36px;padding:0;font-size:22px;font-weight:300;line-height:1;display:inline-grid;place-items:center}
+.btn.plus[aria-expanded=true]{background:var(--redsoft);border-color:var(--red);color:var(--red)}
+.plusMenu{position:absolute;left:0;bottom:calc(100% + 8px);z-index:30;min-width:220px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:6px}
+.plusMenu[hidden]{display:none}
+.plusMenu [role=menuitem]{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.plusMenu [role=menuitem]:hover,.plusMenu [role=menuitem]:focus-visible{background:var(--redsoft);color:var(--red);outline:none}
+.plusHint{font-size:12px;color:var(--mute);padding:4px 10px 6px}
+</style>
+</head>`);
+replace('<button class="btn" id="bImg" type="button" hidden', '<span class="plusWrap"><button class="btn plus" id="bPlus" type="button" aria-label="添加" aria-haspopup="menu" aria-expanded="false" aria-controls="plusMenu" title="添加图片，或把这条分支带到对话">+</button>'
+  + '<div class="plusMenu" id="plusMenu" role="menu" hidden><button type="button" role="menuitem" id="miImg" data-add-image="q">' + ICON_IMG + '图片</button>'
+  + '<button type="button" role="menuitem" id="miChat">' + ICON_CHAT + '带到对话</button><div class="plusHint">也可以直接粘贴截图，或拖进提问框</div></div></span><button class="btn" id="bImg" type="button" hidden');
+replace('<button class="btn" id="bChat" type="button"', '<button class="btn" id="bChat" type="button" hidden');
+replace("$('refs').addEventListener('click'", "window.SnapDAG.setupImages?.();\nwindow.addEventListener('snapdag-image-status',e=>setStatus(e.detail));\n" + PLUS_MENU + "\n$('refs').addEventListener('click'");
+
+
+// ---------- bring a branch into the Codex chat (full tools there), with clipboard as fallback ----------
+replace('>复制到对话</button>', '>带到对话</button>');
+replace("const path = pathTo(ui.sel), q = $('q').value.trim(), c = buildCtx(path), r = refTxt(path, refs);", "const path = pathTo(ui.sel), q = inputRaw('q').trim(), c = buildCtx(path), r = refTxt(path, refs);");
+replace('回答我的新问题，可以联网查资料。', '回答我的新问题，可以联网查资料、读文件、运行代码。');
+replace("if (await copyText(txt)) {", "if (await window.SnapDAG.sendToChat?.(txt)) { restoreRaw('q', ''); saveDraft(); setStatus('已发到对话，回答后说“写回导图”即可挂回这个节点'); }\n  else if (await copyText(txt)) {");
+// ---------- Markdown download goes through the host (sandboxed panels cannot download) ----------
+replace("try { await DL.save({filename: fname, data: out}); setStatus('已下载 ' + fname); }", "try { const saved = await DL.save({filename: fname, data: out}); setStatus(saved && saved.savedTo ? '已保存到 ' + saved.savedTo : '已下载 ' + fname); }");
+// A map Codex asked to show may arrive with the next update.
+replace('function afterMaps() {\n  renderMapList();', "function afterMaps() {\n  renderMapList();\n  if (focusWait && maps[focusWait.mapId] && !goneMaps.has(focusWait.mapId)) { const f = focusWait; focusWait = null; want.m = f.mapId; want.n = f.nodeId; openMap(f.mapId); return; }");
+// ---------- Markdown export names images instead of linking to local attachments ----------
+replace("out += '> 问题：' + n.t.replace(", "out += '> 问题：' + window.SnapDAG.exportText(n.t).replace(");
+replace("if (n.a) out += noBlobMd(n.a).replace(", "if (n.a) out += window.SnapDAG.exportText(n.a).replace(");
+// ---------- drafts keep their images (stored under the earlier key) ----------
+replace("function loadDraft() { $('q').value = cur ? LS.get(draftKey(cur), '') : ''; }", "function loadDraft() { restoreRaw('q', cur ? LS.get('snapdag-question-' + cur, '') : ''); }");
+replace("function saveDraft() { if (cur) LS.set(draftKey(cur), $('q').value); }", "function saveDraft() { if (cur) LS.set('snapdag-question-' + cur, inputRaw('q')); }");
 
 // ---------- bridge script ----------
 replace('<script>', '<script>' + bridge.outputFiles[0].text.replaceAll('</script', '<\\/script') + '</script>\n<script>');
@@ -56,8 +94,8 @@ cut('async function ask(question, parentId, reuse) {', '\nfunction updateBusy', 
     const mapId=cur;if(mapId===draft)await materializeDraft(question);
     const path=pathTo(parentId),rs=reuse?(reuse.r||[]):refs.filter(id=>id!==parentId&&byId(id)&&!path.some(x=>x.id===id));
     const id=newId();const result=await window.SnapDAG.start({mapId,nodeId:id,parentId:parentId||null,question,refs:rs,tier:$('tier').value,model:$('modelChoice').value||null,reuseId:reuse?.id||null});
-    refs=[];ui.sel=result.job.nodeId;ui.draftRoot=false;ui.collapsed=ui.collapsed.filter(x=>x!==parentId);saveUi();editing=false;merge();focusNode(ui.sel);setStatus('Codex 正在回答…');rememberQuestion();
-  } catch(e) {if(!inputRaw('q'))restoreRaw('q',question);rememberQuestion();setStatus(e.message);}
+    refs=[];ui.sel=result.job.nodeId;ui.draftRoot=false;ui.collapsed=ui.collapsed.filter(x=>x!==parentId);saveUi();editing=false;merge();focusNode(ui.sel);setStatus('Codex 正在回答…');saveDraft();
+  } catch(e) {if(!inputRaw('q'))restoreRaw('q',question);saveDraft();setStatus(e.message);}
 }
 `);
 replace("try { for (const i of ids) await store.delNode(m, i); await store.delMap(m); setStatus('已删除导图'); } catch (er) { setStatus(failMsg(er)); }", "try { await store.delMap(m); setStatus('已删除导图'); } catch (er) { goneMaps.delete(m);opened=false;setStatus(failMsg(er)); }");
@@ -67,8 +105,6 @@ replace("try { await store.putMap(id, {title: q.slice(0, 24), createdAt: now, up
 // ---------- connection: the upstream "刷新连接" button re-runs the plugin handshake ----------
 replace('<span class="status" id="status">正在连接…</span>', '<span class="status" id="status" role="status" aria-live="polite">正在连接…</span>');
 cut('function reconnect() {', "$('bRc').addEventListener('click', reconnect);", '', {keepEnd: false});
-replace('function openMap(id) {', 'function openMap(id) {\n  rememberQuestion();');
-replace("cur = id; opened = true; LS.set('snapdag-cur', id);", "cur = id; opened = true; LS.set('snapdag-cur', id); restoreRaw('q',LS.get('snapdag-question-'+id,''));");
 replace('<div class="sw" id="sw"></div>', '<div class="sw" id="sw"></div><label class="pl" for="modelChoice">回答模型</label><select id="modelChoice" style="width:100%" aria-label="回答模型"><option value="">Codex 默认</option></select><div class="hint" id="modelInfo">标准沿用模型默认推理深度；深入使用 high。</div>');
 
 const initStart = html.indexOf('(async () => {', html.indexOf('/* ---------- start ---------- */')), initEnd = html.indexOf('\n})();', initStart) + 6;
@@ -76,11 +112,12 @@ if (initStart < 0 || initEnd < 6) throw Error('Start-up block not found');
 html = html.slice(0, initStart) + `
 function inputRaw(id){const el=$(id);return window.SnapDAG.inputValue?window.SnapDAG.inputValue(el):el.value;}
 function restoreRaw(id,value){const el=$(id);if(window.SnapDAG.restoreInput)window.SnapDAG.restoreInput(el,value);else el.value=value;}
-function rememberQuestion(){if(cur)LS.set('snapdag-question-'+cur,inputRaw('q'));}
-$('q').addEventListener('input',rememberQuestion);
-window.addEventListener('pagehide',rememberQuestion);
+// Codex (or a chat that loaded a conversation) can open the panel on a given map and node.
+let focusWait=null;
+function focusMap(f){if(!f||!f.mapId)return;want.m=f.mapId;want.n=f.nodeId||null;if(maps[f.mapId]&&!goneMaps.has(f.mapId)){focusWait=null;openMap(f.mapId);}else focusWait=f;}
+window.addEventListener('snapdag-focus',e=>focusMap(e.detail));
 let bound=false;
-function attach(connected){DB=connected.db;SAMPLE=true;DL=connected.downloads;if(!bound){bound=true;watchMaps();}}
+function attach(connected){DB=connected.db;SAMPLE=true;DL=connected.downloads;if(!bound){bound=true;focusMap(window.SnapDAG.pendingFocus?.());watchMaps();}}
 function showModels(result){const select=$('modelChoice'),previous=select.value||LS.get('snapdag-codex-model','');
   select.replaceChildren(new Option('Codex 默认',''));
   for(const model of result.models){const o=document.createElement('option');o.value=model.id;o.textContent=model.name;select.appendChild(o);}
@@ -97,7 +134,7 @@ window.addEventListener('snapdag-status',e=>{
 });
 $('bRc').title='重新连接插件后台，并读取最新导图';
 $('bRc').addEventListener('click',async()=>{
-  rememberQuestion();rcBusy(true);$('bAsk').disabled=true;
+  saveDraft();rcBusy(true);$('bAsk').disabled=true;
   try{attach(await window.SnapDAG.reconnect());$('bAsk').disabled=false;setConn('on','已连接导图和 Codex 回答服务');setStatus('已重新连接');}
   catch(e){setConn('warn',e.message);/* The bridge reports a recovery-specific message. */}
   finally{rcBusy(false);}

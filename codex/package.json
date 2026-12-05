@@ -21,7 +21,7 @@
     "probe:image": "node scripts/image-probe.mjs",
     "probe:reconnect": "node scripts/reconnect-probe.mjs",
     "start": "node dist/server.mjs",
-    "sync-ui": "node -e \"require('node:fs').copyFileSync('../claude/skills/snapdag/app/index.html','app/upstream.html')\""
+    "sync-ui": "node -e \"require('node:fs').copyFileSync('../claude/src/snapdag/app/index.html','app/upstream.html')\""
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "1.7.5",

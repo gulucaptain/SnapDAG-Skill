@@ -4,7 +4,7 @@ import {plainText} from '../shared/images.mjs';
 export function parseAnswer(text){
   let s;const first=text.match(/^\s*标题\s*[:：]\s*(.+)\n/);if(first){s=first[1].replace(/[*#]/g,'').trim().slice(0,30);text=text.slice(first[0].length);}
   const body=[],options=[];let current=null;
-  for(const line of text.split('\n')){const m=line.match(/^#{2,4}\s*方案\s*[:：]\s*(.+?)\s*$/);if(m){current={title:m[1].replace(/\*\*/g,''),lines:[]};options.push(current);continue;}if(current&&/^#{2,4}\s/.test(line))current=null;(current?current.lines:body).push(line);}
+  for(const line of text.split('\n')){const m=line.match(/^#{2,4}\s*(?:\*\*)?\s*(?:方案|方向|选项|思路|路线)\s*(?:[一二三四五六七八九十]+|\d+|[A-Za-z])?\s*[:：]\s*(.+?)\s*$/);if(m){current={title:m[1].replace(/\*\*/g,''),lines:[]};options.push(current);continue;}if(current&&/^#{2,4}\s/.test(line))current=null;(current?current.lines:body).push(line);}
   if(options.length<2||options.length>6)return {s,answer:text.trim(),options:[]};
   return {s,answer:body.join('\n').trim()+'\n\n**分出的方案**：'+options.map(o=>o.title).join('、')+'（点击对应节点查看完整内容）',options:options.map(o=>({t:o.title,a:o.lines.join('\n').trim()}))};
 }
@@ -16,7 +16,8 @@ const instructions=`你是用户的研究与技术问答助手。直接回答问
 export class Jobs{
   constructor(store,codex,images=null){this.images=images;this.store=store;this.codex=codex;this.running=new Map();this.byThread=new Map();
     codex.on('notification',m=>this.event(m));codex.on('closed',e=>{for(const j of this.running.values())this.finish(j,'failed',e.message);});
-    this.cancelTimer=setInterval(()=>{try{this.watchCancels();}catch{}},500);this.cancelTimer.unref?.();
+    this.idleMs=Number(process.env.SNAPDAG_IDLE_MS)||10*60*1000;
+    this.cancelTimer=setInterval(()=>{try{this.watchCancels();this.watchIdle();}catch{}},500);this.cancelTimer.unref?.();
     for(const j of store.allJobs().filter(j=>['queued','running'].includes(j.status))){let alive=false;try{process.kill(j.pid,0);alive=true;}catch{}if(!alive){this.finish(j,'interrupted','上次后台退出，已保留部分回答；可重新提问');}}
   }
   start({mapId,nodeId,parentId=null,question,refs=[],tier='default',model=null,reuseId=null}){
@@ -51,18 +52,22 @@ export class Jobs{
     const imageInput=await this.images?.modelInput(ordered)||[],used=imageInput.used||[],skipped=imageInput.skipped||[];
     const imageNote=used.length?`\n【随问题发送的图片，按顺序】${used.map((u,i)=>`图${i+1}=${u}`).join('；')}${skipped.length?`；另有 ${skipped.length} 张较早的图片没有发送`:''}`:'';
     const {compressedSteps,...context}=job.context;
-    const input=`回答模式：${job.tier==='quick'?'简洁，保留关键依据和限定':job.tier==='complex'?'深入分析，给出论证、风险与验证办法':'按问题复杂度给出充分、清楚的答案'}\n【所选路径与附加知识${compressedSteps?`（较远的 ${compressedSteps} 步回答已压缩）`:''}】\n${JSON.stringify(context)}${imageNote}\n【当前问题】\n${job.question}`;
+    const input=`回答模式：${job.tier==='quick'?'简洁，保留关键依据和限定':job.tier==='complex'?'深入分析，给出论证、风险与验证办法':'按问题复杂度给出充分、清楚的答案'}\n【所选路径与附加知识${compressedSteps?`（较远的 ${compressedSteps} 步回答已压缩）`:''}】\n${JSON.stringify(context)}${imageNote}\n【当前问题】\n${job.question}\n\n【输出格式，必须遵守】第一行写「标题：xxx」（不超过 16 字）。如果回答里有 2–6 个彼此并列、值得分别深入的方案或方向，每个单独成节，节标题行严格写成「### 方案：方案名」（方案名不超过 14 字，不要编号），节内写完整内容；所有方案之后用「### 建议」写总体建议。没有并列方案时正常作答，不要用「### 方案：」。这些方案会被自动拆成导图里的子节点。`;
     const result=await this.codex.rpc('turn/start',{threadId:job.threadId,input:[{type:'text',text:input,text_elements:[]},...imageInput],effort:job.effort});
     job.turnId=result.turn.id;if(job.status==='cancelled')await this.codex.rpc('turn/interrupt',{threadId:job.threadId,turnId:job.turnId}).catch(()=>{});
   }
   event({method,params:p={}}){
     const j=this.byThread.get(p.threadId);if(!j||!['queued','running'].includes(j.status))return;
+    j.lastActivity=Date.now();
+    const type=String(p.item?.type||'');
+    if(method==='item/started'&&/search/i.test(type))j.activity='search';
+    if(method==='item/completed'&&/search/i.test(type))j.activity=null;
     if(method==='turn/started'){j.turnId=p.turn.id;}
     if(method==='item/started'&&p.item?.type==='agentMessage'){j.itemId=p.item.id;j.itemPhase=p.item.phase;}
     if(method==='item/agentMessage/delta'){
       // Commentary is status; only answer text enters the persisted answer.
       if(j.itemPhase==='commentary')return;
-      j.text+=p.delta||'';j.metrics.firstTextMs??=Date.now()-j.createdAt;
+      j.activity=null;j.text+=p.delta||'';j.metrics.firstTextMs??=Date.now()-j.createdAt;
       if(Date.now()-(j.lastFlush||0)>120){j.lastFlush=Date.now();this.store.saveJob(j);}
     }
     if(method==='item/completed'&&p.item?.type==='agentMessage'&&p.item.phase!=='commentary'&&p.item.text)j.text=p.item.text;
@@ -73,7 +78,9 @@ export class Jobs{
     j.status=status;j.error=error||null;j.completedAt=Date.now();j.metrics.totalMs=j.completedAt-j.createdAt;
     const parsed=parseAnswer(j.text);
     try{this.store.transaction(s=>{const m=s.maps.find(m=>m.id===j.mapId),n=m?.nodes.find(n=>n.id===j.nodeId);if(!n||n.jobId!==j.id)return;
-      n.a=parsed.answer||j.priorAnswer||'';if(parsed.s)n.s=parsed.s;n.status=status==='completed'?'answered':status;n.v=Date.now();n.metrics={...j.metrics,model:j.model,effort:j.effort};
+      // Like the Claude edition: a partial answer says it was cut short; an empty one says why.
+      const note=status==='cancelled'?'（已停止生成）':status==='completed'?'':`（回答中断${error?'：'+error:''}）`;
+      n.a=parsed.answer?parsed.answer+(note?'\n\n'+note:''):(j.priorAnswer||(note?note+(status==='cancelled'?'':'可以点“重新回答”再试一次。'):''));if(parsed.s)n.s=parsed.s;n.status=status==='completed'?'answered':status;n.v=Date.now();n.metrics={...j.metrics,model:j.model,effort:j.effort};
       if(status==='completed'&&j.regenerate){
         // A new answer replaces the old option nodes. Options that already have follow-up questions are kept.
         const stale=new Set(m.nodes.filter(x=>x.p===n.id&&x.k==='o'&&!m.nodes.some(y=>y.p===x.id)).map(x=>x.id));
@@ -91,10 +98,14 @@ export class Jobs{
     this.store.takeCancel(id);
     if(j.threadId&&j.turnId)await this.codex.rpc('turn/interrupt',{threadId:j.threadId,turnId:j.turnId}).catch(()=>{});this.finish(j,'cancelled','用户停止');return j;
   }
+  // An answer with no progress for a long time is stopped, keeping what was written.
+  watchIdle(){const now=Date.now();for(const j of [...this.running.values()])if(['queued','running'].includes(j.status)&&now-(j.lastActivity||j.createdAt)>this.idleMs){
+    if(j.threadId&&j.turnId)this.codex.rpc('turn/interrupt',{threadId:j.threadId,turnId:j.turnId}).catch(()=>{});
+    this.finish(j,'interrupted',`回答超过 ${Math.round(this.idleMs/60000)} 分钟没有新进展，已停止并保留已生成的部分，可以重新回答`);}}
   watchCancels(){for(const id of this.running.keys())if(this.store.takeCancel(id))this.cancel(id).catch(()=>{});}
   poll(revision,cursors={}){
     const state=this.store.snapshot(),recent=this.store.allJobs().filter(j=>['queued','running'].includes(j.status)||j.completedAt>Date.now()-120000||Object.hasOwn(cursors,j.id));
-    return {revision:state.revision,state:state.revision!==revision?state:undefined,jobs:recent.map(j=>({id:j.id,nodeId:j.nodeId,mapId:j.mapId,status:j.status,error:j.error,delta:j.text.slice(cursors[j.id]||0),offset:j.text.length,model:j.model,effort:j.effort,metrics:j.metrics}))};
+    return {revision:state.revision,state:state.revision!==revision?state:undefined,jobs:recent.map(j=>({id:j.id,nodeId:j.nodeId,mapId:j.mapId,status:j.status,error:j.error,activity:this.running.get(j.id)?.activity||null,delta:j.text.slice(cursors[j.id]||0),offset:j.text.length,model:j.model,effort:j.effort,metrics:j.metrics}))};
   }
   close(){clearInterval(this.cancelTimer);for(const j of [...this.running.values()])this.finish(j,'interrupted','后台连接关闭，已保存部分回答');this.codex.close();}
 }
